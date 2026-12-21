@@ -1,109 +1,115 @@
 import { create } from 'zustand';
+import {
+  getGoogleClientId,
+  requestGoogleAccessToken,
+  revokeGoogleToken,
+  setGoogleClientId,
+} from '@/data/sync/googleAuth';
+import { googleDriveSyncAdapter } from '@/data/sync/googleDriveSync';
 
-export interface VaultUser {
-  username: string;
-  avatar: string;
-  passcode?: string;
-  loggedInAt: number;
-}
+export type VaultMode = 'unset' | 'local-only' | 'google-drive';
 
-const AUTH_STORAGE_KEY = 'self_chat_vault_user';
-const SESSION_UNLOCKED_KEY = 'self_chat_vault_unlocked';
-
-function readStoredUser(): VaultUser | null {
-  try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<VaultUser>;
-    if (!parsed.username) return null;
-    return {
-      username: parsed.username,
-      avatar: parsed.avatar || '🔐',
-      passcode: parsed.passcode,
-      loggedInAt: parsed.loggedInAt ?? Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
+const MODE_STORAGE_KEY = 'self_chat_vault_mode';
+const LAST_SYNC_KEY = 'self_chat_vault_last_sync';
 
 interface AuthState {
-  user: VaultUser | null;
-  isLocked: boolean;
+  mode: VaultMode;
+  googleConnected: boolean;
+  googleToken: string | null;
+  googleClientId: string;
+  lastSyncedAt: number | null;
+  isSyncing: boolean;
   error: string | null;
 
   loadAuth: () => void;
-  login: (username: string, passcode?: string, avatar?: string) => void;
-  unlock: (passcode: string) => boolean;
-  lock: () => void;
-  logout: () => void;
-  clearError: () => void;
+  chooseLocalOnly: () => void;
+  signInWithGoogle: (clientIdOverride?: string) => Promise<boolean>;
+  disconnectGoogle: () => Promise<void>;
+  setLastSyncedAt: (ts: number) => void;
+  setSyncing: (syncing: boolean) => void;
+  setError: (err: string | null) => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  isLocked: false,
+  mode: 'unset',
+  googleConnected: false,
+  googleToken: null,
+  googleClientId: '',
+  lastSyncedAt: null,
+  isSyncing: false,
   error: null,
 
   loadAuth: () => {
-    const stored = readStoredUser();
-    if (!stored) {
-      set({ user: null, isLocked: false });
-      return;
-    }
-    const unlockedInSession = sessionStorage.getItem(SESSION_UNLOCKED_KEY) === 'true';
-    const needsUnlock = Boolean(stored.passcode) && !unlockedInSession;
-    set({ user: stored, isLocked: needsUnlock });
+    const savedMode = localStorage.getItem(MODE_STORAGE_KEY) as VaultMode | null;
+    const savedSync = localStorage.getItem(LAST_SYNC_KEY);
+    const clientId = getGoogleClientId();
+    set({
+      mode: savedMode === 'local-only' || savedMode === 'google-drive' ? savedMode : 'unset',
+      googleClientId: clientId,
+      lastSyncedAt: savedSync ? Number(savedSync) : null,
+    });
   },
 
-  login: (username, passcode, avatar = '🔐') => {
-    const trimmed = username.trim();
-    if (!trimmed) {
-      set({ error: 'Please enter a username.' });
-      return;
-    }
-    const existing = readStoredUser();
-    if (existing && existing.username === trimmed && existing.passcode) {
-      if (existing.passcode !== (passcode ?? '')) {
-        set({ error: 'Incorrect passcode for this local vault profile.' });
-        return;
-      }
-    }
-
-    const nextUser: VaultUser = {
-      username: trimmed,
-      avatar: avatar || '🔐',
-      passcode: passcode?.trim() ? passcode.trim() : undefined,
-      loggedInAt: Date.now(),
-    };
-
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
-    sessionStorage.setItem(SESSION_UNLOCKED_KEY, 'true');
-    set({ user: nextUser, isLocked: false, error: null });
+  chooseLocalOnly: () => {
+    localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    set({ mode: 'local-only', error: null });
   },
 
-  unlock: (passcode) => {
-    const user = get().user;
-    if (!user) return true;
-    if (user.passcode && user.passcode !== passcode.trim()) {
-      set({ error: 'Incorrect passcode. Try again.' });
+  signInWithGoogle: async (clientIdOverride) => {
+    const clientId = (clientIdOverride ?? get().googleClientId).trim();
+    if (!clientId) {
+      set({
+        error:
+          'A Google OAuth Client ID is required. Set VITE_GOOGLE_CLIENT_ID or enter one below.',
+      });
       return false;
     }
-    sessionStorage.setItem(SESSION_UNLOCKED_KEY, 'true');
-    set({ isLocked: false, error: null });
-    return true;
+
+    if (clientIdOverride) {
+      setGoogleClientId(clientId);
+    }
+
+    set({ error: null });
+    try {
+      const { accessToken, expiresAt } = await requestGoogleAccessToken(clientId, 'consent');
+      googleDriveSyncAdapter.setSession(accessToken, expiresAt);
+      localStorage.setItem(MODE_STORAGE_KEY, 'google-drive');
+      set({
+        mode: 'google-drive',
+        googleConnected: true,
+        googleToken: accessToken,
+        googleClientId: clientId,
+        error: null,
+      });
+      return true;
+    } catch (err) {
+      set({
+        error: err instanceof Error ? err.message : 'Google Sign-In failed.',
+      });
+      return false;
+    }
   },
 
-  lock: () => {
-    sessionStorage.removeItem(SESSION_UNLOCKED_KEY);
-    set({ isLocked: true, error: null });
+  disconnectGoogle: async () => {
+    const token = get().googleToken;
+    if (token) {
+      await revokeGoogleToken(token);
+    }
+    googleDriveSyncAdapter.setSession(null, 0);
+    localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    set({
+      mode: 'local-only',
+      googleConnected: false,
+      googleToken: null,
+      error: null,
+    });
   },
 
-  logout: () => {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    sessionStorage.removeItem(SESSION_UNLOCKED_KEY);
-    set({ user: null, isLocked: false, error: null });
+  setLastSyncedAt: (ts) => {
+    localStorage.setItem(LAST_SYNC_KEY, String(ts));
+    set({ lastSyncedAt: ts });
   },
 
-  clearError: () => set({ error: null }),
+  setSyncing: (isSyncing) => set({ isSyncing }),
+  setError: (error) => set({ error }),
 }));

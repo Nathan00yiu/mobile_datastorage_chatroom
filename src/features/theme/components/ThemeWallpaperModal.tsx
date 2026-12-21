@@ -17,7 +17,13 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-export function ThemeWallpaperModal({ onClose }: { onClose: () => void }) {
+export function ThemeWallpaperModal({
+  onClose,
+  initialScope,
+}: {
+  onClose: () => void;
+  initialScope?: 'global' | 'room';
+}) {
   const themes = useThemeStore((s) => s.themes);
   const activeThemeId = useThemeStore((s) => s.activeThemeId);
   const setActiveTheme = useThemeStore((s) => s.setActiveTheme);
@@ -31,7 +37,8 @@ export function ThemeWallpaperModal({ onClose }: { onClose: () => void }) {
   const activeTheme = themes.find((t) => t.id === activeThemeId) ?? PRESET_THEMES[0]!;
 
   const [scope, setScope] = useState<'global' | 'room'>(
-    activeRoom && (activeRoom.wallpaperColor || activeRoom.wallpaperImage) ? 'room' : 'global',
+    initialScope ??
+      (activeRoom && (activeRoom.wallpaperColor || activeRoom.wallpaperImage) ? 'room' : 'global'),
   );
   const [bgColor, setBgColor] = useState(
     scope === 'room' && activeRoom?.wallpaperColor

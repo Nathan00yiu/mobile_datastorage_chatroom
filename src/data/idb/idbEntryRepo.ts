@@ -62,6 +62,16 @@ export class IdbEntryRepository implements EntryRepository {
     return { items: sliced, hasMore };
   }
 
+  async getCountsByRoom(): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    await this.database.entries
+      .filter((e) => e.deletedAt === null)
+      .each((e) => {
+        counts[e.roomId] = (counts[e.roomId] ?? 0) + 1;
+      });
+    return counts;
+  }
+
   async getById(id: string): Promise<Entry | null> {
     const entry = await this.database.entries.get(id);
     if (!entry || entry.deletedAt !== null) return null;

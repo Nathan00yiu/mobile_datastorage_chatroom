@@ -83,4 +83,13 @@ export class IdbBlobRepository implements BlobRepository {
   async deleteBlob(id: string): Promise<void> {
     await this.database.blobs.delete(id);
   }
+
+  async purgeOrphaned(referencedIds: Set<string>): Promise<number> {
+    const allBlobs = await this.database.blobs.toArray();
+    const orphanIds = allBlobs.filter((b) => !referencedIds.has(b.id)).map((b) => b.id);
+    if (orphanIds.length > 0) {
+      await this.database.blobs.bulkDelete(orphanIds);
+    }
+    return orphanIds.length;
+  }
 }

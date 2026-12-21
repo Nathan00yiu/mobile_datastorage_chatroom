@@ -33,6 +33,7 @@ export interface RoomRepository {
 
 export interface EntryRepository {
   queryStream(options: EntryQueryOptions): Promise<{ items: Entry[]; hasMore: boolean }>;
+  getCountsByRoom(): Promise<Record<string, number>>;
   getById(id: string): Promise<Entry | null>;
   getAllForIndexing(): Promise<EntryIndexRecord[]>;
   create(input: CreateEntryInput): Promise<Entry>;
@@ -60,4 +61,5 @@ export interface BlobRepository {
   saveFile(file: File): Promise<AttachmentMeta>;
   getBlob(id: string): Promise<StoredBlob | null>;
   deleteBlob(id: string): Promise<void>;
+  purgeOrphaned(referencedIds: Set<string>): Promise<number>;
 }

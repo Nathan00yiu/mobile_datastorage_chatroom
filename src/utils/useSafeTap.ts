@@ -16,7 +16,14 @@ export function useSafeTap({ onTap, thresholdPx = DEFAULT_MOVE_THRESHOLD_PX }: S
   const startRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const cancelledRef = useRef(false);
 
+  const isNestedControl = (e: PointerEvent<HTMLElement>) => {
+    if (!(e.target instanceof Element)) return false;
+    const interactive = e.target.closest('button, a, input, select, textarea');
+    return interactive !== null && interactive !== e.currentTarget;
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (isNestedControl(e)) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     startRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     cancelledRef.current = false;

@@ -1,211 +1,278 @@
-import { FileText, Image as ImageIcon, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { Code2, FileText, ImagePlus, Paperclip, SendHorizontal, X } from 'lucide-react';
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type ClipboardEvent,
-  type DragEvent,
   type KeyboardEvent,
 } from 'react';
 import { getRepositories } from '@/data/repositories/container';
+import { detectStructuredPaste } from '@/features/composer/hooks/usePasteHandler';
 import { useStreamStore } from '@/features/stream/store';
+import { formatBytes } from '@/utils/formatters';
+import { generateId } from '@/utils/id';
 
-interface StagedFile {
-  localId: string;
-  file: File;
-  previewUrl: string | null;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function ComposerBar({ roomId }: { roomId: string | null }) {
-  const sendEntry = useStreamStore((s) => s.sendEntry);
-  const [text, setText] = useState('');
-  const [staged, setStaged] = useState<StagedFile[]>([]);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const isImage = file.type.startsWith('image/');
+  const previewUrl = useMemo(() => (isImage ? URL.createObjectURL(file) : null), [file, isImage]);
 
   useEffect(() => {
     return () => {
-      for (const item of staged) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [staged]);
+  }, [previewUrl]);
 
-  const stageFiles = (files: FileList | File[]) => {
-    const list = Array.from(files);
-    if (list.length === 0) return;
-    const next: StagedFile[] = list.map((file) => ({
-      localId: `${file.name}_${file.size}_${Math.random().toString(36).slice(2)}`,
-      file,
-      previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-    }));
-    setStaged((prev) => [...prev, ...next]);
+  if (isImage && previewUrl) {
+    return (
+      <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-white/15 bg-black/30">
+        <img src={previewUrl} alt={file.name} className="h-full w-full object-cover" />
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${file.name}`}
+          className="vault-interactive absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs"
+      style={{
+        borderColor: 'var(--vault-border)',
+        backgroundColor: 'var(--vault-surface-elevated)',
+      }}
+    >
+      <FileText className="h-4 w-4 shrink-0" style={{ color: 'var(--vault-accent)' }} />
+      <div className="min-w-0">
+        <p className="max-w-[140px] truncate font-medium">{file.name}</p>
+        <p className="text-[10px]" style={{ color: 'var(--vault-text-muted)' }}>
+          {formatBytes(file.size)}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${file.name}`}
+        className="vault-interactive rounded p-0.5 hover:bg-white/10"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+export function ComposerBar({
+  roomId,
+  externalFiles = [],
+  onClearExternalFiles,
+}: {
+  roomId: string | null;
+  externalFiles?: File[];
+  onClearExternalFiles?: () => void;
+}) {
+  const sendEntry = useStreamStore((s) => s.sendEntry);
+  const [text, setText] = useState('');
+  const [mode, setMode] = useState<'text' | 'code'>('text');
+  const [codeLang, setCodeLang] = useState('typescript');
+  const [stagedFiles, setStagedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (externalFiles.length > 0) {
+      setStagedFiles((prev) => [...prev, ...externalFiles]);
+      onClearExternalFiles?.();
+    }
+  }, [externalFiles, onClearExternalFiles]);
+
+  const handleSend = async () => {
+    if (!roomId) return;
+    const trimmed = text.trim();
+    if (!trimmed && stagedFiles.length === 0) return;
+
+    if (stagedFiles.length > 0) {
+      const filesToUpload = stagedFiles;
+      setStagedFiles([]);
+      setText('');
+      const blobsRepo = getRepositories().blobs;
+      const metas = await Promise.all(filesToUpload.map((f) => blobsRepo.saveFile(f)));
+      const ids = metas.map((m) => m.id);
+      await sendEntry({
+        roomId,
+        type: 'media',
+        content: trimmed || metas.map((m) => m.filename).join(', '),
+        attachmentIds: ids,
+      });
+      return;
+    }
+
+    setText('');
+    if (mode === 'code') {
+      setMode('text');
+      await sendEntry({
+        roomId,
+        type: 'code',
+        content: text,
+        codeMeta: { language: codeLang },
+      });
+      return;
+    }
+
+    await sendEntry({ roomId, type: 'text', content: trimmed });
   };
 
-  const removeStaged = (localId: string) => {
-    setStaged((prev) => {
-      const target = prev.find((p) => p.localId === localId);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((p) => p.localId !== localId);
-    });
+  const handlePaste = async (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!roomId) return;
+    const detected = detectStructuredPaste(e);
+    if (!detected) return;
+
+    if (detected.kind === 'files') {
+      e.preventDefault();
+      setStagedFiles((prev) => [...prev, ...detected.files]);
+      return;
+    }
+
+    if (detected.kind === 'code') {
+      e.preventDefault();
+      setMode('code');
+      setCodeLang(detected.language);
+      setText(detected.code);
+      return;
+    }
+
+    if (detected.kind === 'link') {
+      e.preventDefault();
+      await sendEntry({
+        roomId,
+        type: 'link',
+        content: detected.url,
+        linkMeta: { url: detected.url, domain: detected.domain },
+      });
+      return;
+    }
+
+    if (detected.kind === 'checklist') {
+      e.preventDefault();
+      await sendEntry({
+        roomId,
+        type: 'checklist',
+        content: detected.items.map((i) => i.text).join('\n'),
+        checklistItems: detected.items.map((i) => ({ id: generateId(), ...i })),
+      });
+    }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      stageFiles(e.target.files);
-      e.target.value = '';
+    const files = Array.from(e.target.files ?? []);
+    if (files.length > 0) {
+      setStagedFiles((prev) => [...prev, ...files]);
     }
-  };
-
-  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = e.clipboardData?.files;
-    if (files && files.length > 0) {
-      stageFiles(files);
-    }
-  };
-
-  const handleDrop = (e: DragEvent<HTMLElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (!roomId) return;
-    if (e.dataTransfer.files?.length > 0) {
-      stageFiles(e.dataTransfer.files);
-    }
-  };
-
-  const handleSend = async () => {
-    const trimmed = text.trim();
-    if ((!trimmed && staged.length === 0) || !roomId || isSending) return;
-
-    setIsSending(true);
-    const filesToUpload = [...staged];
-    setText('');
-    setStaged([]);
-
-    try {
-      const attachmentIds: string[] = [];
-      for (const item of filesToUpload) {
-        const meta = await getRepositories().blobs.saveFile(item.file);
-        attachmentIds.push(meta.id);
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
-
-      const fallbackCaption =
-        filesToUpload.length === 1
-          ? `📎 ${filesToUpload[0]!.file.name}`
-          : `📎 ${filesToUpload.length} attachments`;
-
-      await sendEntry({
-        roomId,
-        type: attachmentIds.length > 0 ? 'media' : 'text',
-        content: trimmed || fallbackCaption,
-        attachmentIds,
-      });
-    } finally {
-      setIsSending(false);
-    }
+    e.target.value = '';
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && mode === 'text') {
+      e.preventDefault();
+      void handleSend();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && mode === 'code') {
       e.preventDefault();
       void handleSend();
     }
   };
 
-  const canSend = Boolean(roomId) && (Boolean(text.trim()) || staged.length > 0) && !isSending;
-
   return (
     <footer
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (roomId) setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
-      className="vault-chrome border-t px-3 pt-2.5 transition-colors"
+      className="vault-chrome border-t px-3 pt-2.5 md:px-4"
       style={{
-        backgroundColor: isDragging ? 'var(--vault-surface-elevated)' : 'var(--vault-sidebar-bg)',
+        backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',
         paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      {staged.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {staged.map((item) => (
-            <div
-              key={item.localId}
-              className="relative flex items-center gap-2 rounded-xl border p-1.5 pr-7"
-              style={{
-                backgroundColor: 'var(--vault-surface-elevated)',
-                borderColor: 'var(--vault-border)',
-              }}
-            >
-              {item.previewUrl ? (
-                <img
-                  src={item.previewUrl}
-                  alt={item.file.name}
-                  className="h-12 w-12 rounded-lg object-cover"
-                />
-              ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-black/20">
-                  <FileText className="h-5 w-5" style={{ color: 'var(--vault-accent)' }} />
-                </div>
-              )}
-              <div className="max-w-[140px] min-w-0">
-                <p className="truncate text-xs font-medium">{item.file.name}</p>
-                <p className="text-[10px]" style={{ color: 'var(--vault-text-muted)' }}>
-                  {formatBytes(item.file.size)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => removeStaged(item.localId)}
-                aria-label={`Remove ${item.file.name}`}
-                className="vault-interactive absolute top-1 right-1 rounded-full p-0.5 hover:bg-black/30"
-                style={{ color: 'var(--vault-text-muted)' }}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
+      {stagedFiles.length > 0 && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-2">
+          {stagedFiles.map((file, idx) => (
+            <StagedFilePreview
+              key={`${file.name}-${file.size}-${idx}`}
+              file={file}
+              onRemove={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
+            />
           ))}
         </div>
       )}
 
-      <input
-        ref={imageInputRef}
-        type="file"
-        accept="image/*,video/*"
-        multiple
-        onChange={handleFileChange}
-        className="hidden"
-      />
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        onChange={handleFileChange}
-        className="hidden"
-      />
+      {mode === 'code' && (
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <span style={{ color: 'var(--vault-accent)' }}>Code Mode</span>
+            <select
+              value={codeLang}
+              onChange={(e) => setCodeLang(e.target.value)}
+              className="rounded px-2 py-0.5 text-xs outline-none"
+              style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
+            >
+              <option value="typescript">TypeScript</option>
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="json">JSON</option>
+              <option value="sql">SQL</option>
+              <option value="bash">Bash</option>
+              <option value="plaintext">Plain Text</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMode('text')}
+            className="vault-interactive text-xs hover:underline"
+            style={{ color: 'var(--vault-text-muted)' }}
+          >
+            Switch to text
+          </button>
+        </div>
+      )}
 
-      <div className="flex items-end gap-1.5">
+      <div className="flex items-end gap-1.5 md:gap-2">
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+
+        <button
+          type="button"
+          disabled={!roomId}
+          onClick={() => imageInputRef.current?.click()}
+          aria-label="Upload image"
+          title="Upload image"
+          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
+          style={{ color: 'var(--vault-text-muted)' }}
+        >
+          <ImagePlus className="h-5 w-5" />
+        </button>
+
         <button
           type="button"
           disabled={!roomId}
           onClick={() => fileInputRef.current?.click()}
-          title="Attach file"
           aria-label="Attach file"
-          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-80 disabled:opacity-40"
+          title="Attach file"
+          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
           style={{ color: 'var(--vault-text-muted)' }}
         >
           <Paperclip className="h-5 w-5" />
@@ -214,37 +281,35 @@ export function ComposerBar({ roomId }: { roomId: string | null }) {
         <button
           type="button"
           disabled={!roomId}
-          onClick={() => imageInputRef.current?.click()}
-          title="Attach image or video"
-          aria-label="Attach image or video"
-          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-80 disabled:opacity-40"
-          style={{ color: 'var(--vault-text-muted)' }}
+          onClick={() => setMode((m) => (m === 'code' ? 'text' : 'code'))}
+          aria-label="Toggle code mode"
+          title="Code mode"
+          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
+          style={{ color: mode === 'code' ? 'var(--vault-accent)' : 'var(--vault-text-muted)' }}
         >
-          <ImageIcon className="h-5 w-5" />
+          <Code2 className="h-5 w-5" />
         </button>
 
         <textarea
-          rows={1}
+          rows={mode === 'code' ? 4 : 1}
           disabled={!roomId}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          placeholder={
-            roomId
-              ? 'Type a message, paste screenshot, or drop files...'
-              : 'Select a room first'
-          }
-          className="vault-selectable-text max-h-36 min-h-[44px] flex-1 resize-none rounded-xl px-4 py-2.5 text-sm outline-none"
+          onKeyDown={handleKeyDown}
+          placeholder=""
+          aria-label="Message input"
+          className={`vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none ${
+            mode === 'code' ? 'font-mono text-xs' : ''
+          }`}
           style={{
             backgroundColor: 'var(--vault-surface-elevated)',
             color: 'var(--vault-text-primary)',
           }}
         />
-
         <button
           type="button"
-          disabled={!canSend}
+          disabled={!roomId || (!text.trim() && stagedFiles.length === 0)}
           onClick={handleSend}
           aria-label="Send entry"
           className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-opacity disabled:opacity-40"

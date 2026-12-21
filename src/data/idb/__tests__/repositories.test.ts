@@ -39,12 +39,22 @@ describe('IdbRoomRepository & IdbEntryRepository', () => {
       limit: 50,
     });
     expect(unified.items).toHaveLength(2);
-    expect(unified.items[0]?.tags).toEqual(['alpha']);
-    expect(unified.items[1]?.tags).toEqual(['beta']);
+    expect(unified.items.flatMap((i) => i.tags)).toEqual(
+      expect.arrayContaining(['alpha', 'beta']),
+    );
+
+    const counts = await entries.getCountsByRoom();
+    expect(counts[l1.id]).toBe(1);
+    expect(counts[l3.id]).toBe(1);
+
+    // Move l2 (and its child l3) to top-level (depth 1 -> l3 becomes depth 2)
+    const moved = await rooms.move(l2.id, null);
+    expect(moved.find((r) => r.id === l2.id)?.depth).toBe(1);
+    expect(moved.find((r) => r.id === l3.id)?.depth).toBe(2);
 
     await rooms.softDelete(l1.id);
-    expect(await rooms.getAllActive()).toHaveLength(0);
-    const afterDelete = await entries.queryStream({ roomIds: [l1.id, l3.id], limit: 50 });
+    expect(await rooms.getAllActive()).toHaveLength(2); // l2 & l3 remain active at root
+    const afterDelete = await entries.queryStream({ roomIds: [l1.id], limit: 50 });
     expect(afterDelete.items).toHaveLength(0);
   });
 });

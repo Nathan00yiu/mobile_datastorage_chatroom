@@ -1,208 +1,214 @@
-import { ChevronRight, FolderPlus, Layers, Palette, Pencil } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
-import { getRoomBreadcrumbs } from '@/domain/tree/roomTree';
-import { LoginScreen } from '@/features/auth/components/LoginScreen';
+import type { Room } from '@/domain/models/room';
+import { StartScreen } from '@/features/auth/components/StartScreen';
 import { useAuthStore } from '@/features/auth/store';
 import { ComposerBar } from '@/features/composer/components/ComposerBar';
+import { RoomBreadcrumbs } from '@/features/rooms/components/RoomBreadcrumbs';
 import { RoomEditorModal } from '@/features/rooms/components/RoomEditorModal';
 import { RoomSidebar } from '@/features/rooms/components/RoomSidebar';
 import { useRoomsStore } from '@/features/rooms/store';
+import { SearchDrawer } from '@/features/search/components/SearchDrawer';
+import { useSearchStore } from '@/features/search/store';
+import { VaultSettingsModal } from '@/features/settings/components/VaultSettingsModal';
 import { MessageStream } from '@/features/stream/components/MessageStream';
+import { StreamFilterBar } from '@/features/stream/components/StreamFilterBar';
 import { useStreamStore } from '@/features/stream/store';
+import { ThemeCustomizer } from '@/features/theme/components/ThemeCustomizer';
 import { ThemeWallpaperModal } from '@/features/theme/components/ThemeWallpaperModal';
 import { useThemeStore } from '@/features/theme/store';
 
 export function App() {
-  const user = useAuthStore((s) => s.user);
-  const isLocked = useAuthStore((s) => s.isLocked);
+  const authMode = useAuthStore((s) => s.mode);
   const loadAuth = useAuthStore((s) => s.loadAuth);
 
   const loadRooms = useRoomsStore((s) => s.loadRooms);
+  const selectRoom = useRoomsStore((s) => s.selectRoom);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
+  const includeDescendants = useRoomsStore((s) => s.includeDescendants);
   const rooms = useRoomsStore((s) => s.rooms);
   const roomsById = useRoomsStore((s) => s.roomsById);
-  const selectRoom = useRoomsStore((s) => s.selectRoom);
-  const includeDescendants = useRoomsStore((s) => s.includeDescendants);
-  const setIncludeDescendants = useRoomsStore((s) => s.setIncludeDescendants);
+  const getActiveQueryRoomIds = useRoomsStore((s) => s.getActiveQueryRoomIds);
+  const refreshEntryCounts = useRoomsStore((s) => s.refreshEntryCounts);
 
   const loadStream = useStreamStore((s) => s.loadStream);
-  const loadTheme = useThemeStore((s) => s.loadTheme);
+  const filter = useStreamStore((s) => s.filter);
+  const setFilter = useStreamStore((s) => s.setFilter);
+  const entriesLength = useStreamStore((s) => s.entries.length);
 
-  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [headerRoomModal, setHeaderRoomModal] = useState<'edit' | 'subroom' | null>(null);
+  const loadTheme = useThemeStore((s) => s.loadTheme);
+  const hydrateSearch = useSearchStore((s) => s.hydrateIndex);
+  const openSearch = useSearchStore((s) => s.openSearch);
+  const closeSearch = useSearchStore((s) => s.closeSearch);
+
+  const [mobileView, setMobileView] = useState<'rooms' | 'stream'>('rooms');
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const [isAppThemeOpen, setIsAppThemeOpen] = useState(false);
+  const [isRoomWallpaperOpen, setIsRoomWallpaperOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
+  const [headerRoomEditor, setHeaderRoomEditor] = useState<
+    { mode: 'create'; parentRoom: Room } | { mode: 'edit'; room: Room } | null
+  >(null);
+  const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
 
   useEffect(() => {
     loadAuth();
     void loadTheme();
     void loadRooms();
-  }, [loadAuth, loadTheme, loadRooms]);
+    void hydrateSearch();
+  }, [loadAuth, loadTheme, loadRooms, hydrateSearch]);
 
-  const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
+  // Mobile virtual keyboard (visualViewport) support
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const handleResize = () => setViewportHeight(vv.height);
+    vv.addEventListener('resize', handleResize);
+    return () => vv.removeEventListener('resize', handleResize);
+  }, []);
 
-  const breadcrumbs = useMemo(() => {
-    if (!activeRoomId) return [];
-    return getRoomBreadcrumbs(activeRoomId, roomsById);
-  }, [activeRoomId, roomsById]);
+  // Global keyboard shortcuts (Cmd/Ctrl+K for search, Escape to close overlays)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+      } else if (e.key === 'Escape') {
+        closeSearch();
+        setIsAppThemeOpen(false);
+        setIsRoomWallpaperOpen(false);
+        setIsSettingsOpen(false);
+        setHeaderRoomEditor(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openSearch, closeSearch]);
 
-  const hasSubRooms = useMemo(() => {
-    if (!activeRoomId) return false;
-    return rooms.some((r) => r.parentId === activeRoomId);
-  }, [activeRoomId, rooms]);
+  const queryRoomIds = getActiveQueryRoomIds();
 
   useEffect(() => {
-    if (!activeRoomId) {
-      void loadStream([]);
-      return;
-    }
-    if (includeDescendants && activeRoom) {
-      const prefix = `${activeRoom.path}/`;
-      const targetIds = rooms
-        .filter((r) => r.id === activeRoom.id || r.path.startsWith(prefix))
-        .map((r) => r.id);
-      void loadStream(targetIds);
-    } else {
-      void loadStream([activeRoomId]);
-    }
-  }, [activeRoomId, activeRoom, includeDescendants, rooms, loadStream]);
+    void loadStream(queryRoomIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRoomId, includeDescendants, rooms, loadStream]);
 
-  if (!user || isLocked) {
+  useEffect(() => {
+    void refreshEntryCounts();
+  }, [entriesLength, refreshEntryCounts]);
+
+  if (authMode === 'unset') {
     return (
-      <ErrorBoundary fallbackTitle="Authentication error">
-        <LoginScreen />
+      <ErrorBoundary fallbackTitle="Start screen error">
+        <StartScreen />
       </ErrorBoundary>
     );
   }
 
+  const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
+
+  const handleJumpToEntry = (roomId: string, entryId: string) => {
+    selectRoom(roomId);
+    setMobileView('stream');
+    setHighlightedEntryId(entryId);
+    setTimeout(() => setHighlightedEntryId(null), 2500);
+  };
+
   return (
     <ErrorBoundary fallbackTitle="Vault encountered an unexpected error">
-      <div className="vault-safe-x flex h-dvh w-screen overflow-hidden">
-        <RoomSidebar onOpenThemeModal={() => setIsThemeModalOpen(true)} />
+      <div
+        className="vault-safe-x flex w-screen overflow-hidden"
+        style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
+      >
+        <RoomSidebar
+          className={mobileView === 'rooms' ? 'flex' : 'hidden md:flex'}
+          onOpenThemeCustomizer={() => setIsAppThemeOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onRoomSelected={() => setMobileView('stream')}
+        />
 
-        <main className="flex min-w-0 flex-1 flex-col">
-          <header
-            className="vault-chrome vault-safe-top flex min-h-14 items-center justify-between gap-2 border-b px-4"
-            style={{
-              backgroundColor: 'var(--vault-sidebar-bg)',
-              borderColor: 'var(--vault-border)',
-            }}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="text-lg">{activeRoom?.icon ?? '💬'}</span>
-              <div className="min-w-0">
-                {breadcrumbs.length > 1 && (
-                  <div
-                    className="flex items-center gap-1 text-[11px]"
-                    style={{ color: 'var(--vault-text-muted)' }}
-                  >
-                    {breadcrumbs.slice(0, -1).map((crumb) => (
-                      <span key={crumb.id} className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => selectRoom(crumb.id)}
-                          className="hover:underline"
-                        >
-                          {crumb.icon} {crumb.name}
-                        </button>
-                        <ChevronRight className="h-3 w-3" />
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <h2 className="truncate text-sm font-semibold">
-                  {activeRoom?.name ?? 'Select a room'}
-                </h2>
-                {activeRoom?.description && (
-                  <p className="truncate text-xs" style={{ color: 'var(--vault-text-muted)' }}>
-                    {activeRoom.description}
-                  </p>
-                )}
-              </div>
+        <main
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('Files')) {
+              e.preventDefault();
+              setIsDraggingFiles(true);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsDraggingFiles(false);
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingFiles(false);
+            const files = Array.from(e.dataTransfer.files ?? []);
+            if (files.length > 0) setDroppedFiles(files);
+          }}
+          className={`relative min-w-0 flex-1 flex-col ${
+            mobileView === 'stream' ? 'flex' : 'hidden md:flex'
+          }`}
+        >
+          {isDraggingFiles && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed bg-black/50 backdrop-blur-[1px]"
+              style={{ borderColor: 'var(--vault-accent)' }}
+            >
+              <p className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
+                style={{ backgroundColor: 'var(--vault-accent)' }}
+              >
+                Drop images or files to upload
+              </p>
             </div>
+          )}
 
-            {activeRoom && (
-              <div className="flex shrink-0 items-center gap-1">
-                {hasSubRooms && (
-                  <button
-                    type="button"
-                    onClick={() => setIncludeDescendants(!includeDescendants)}
-                    title="Include sub-room messages"
-                    aria-label="Include sub-room messages"
-                    className="vault-interactive flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium"
-                    style={{
-                      backgroundColor: includeDescendants
-                        ? 'var(--vault-accent)'
-                        : 'var(--vault-surface-elevated)',
-                      color: includeDescendants ? '#fff' : 'var(--vault-text-muted)',
-                    }}
-                  >
-                    <Layers className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Sub-rooms</span>
-                  </button>
-                )}
-                {activeRoom.depth < 3 && (
-                  <button
-                    type="button"
-                    onClick={() => setHeaderRoomModal('subroom')}
-                    title="Create sub-room inside this room"
-                    aria-label="Create sub-room"
-                    className="vault-interactive flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-80"
-                    style={{ color: 'var(--vault-text-muted)' }}
-                  >
-                    <FolderPlus className="h-4 w-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setHeaderRoomModal('edit')}
-                  title="Edit room icon & name"
-                  aria-label="Edit room"
-                  className="vault-interactive flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-80"
-                  style={{ color: 'var(--vault-text-muted)' }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsThemeModalOpen(true)}
-                  title="Edit background & wallpaper"
-                  aria-label="Edit background"
-                  className="vault-interactive flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-80"
-                  style={{ color: 'var(--vault-text-muted)' }}
-                >
-                  <Palette className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </header>
+          <RoomBreadcrumbs
+            onBackMobile={() => setMobileView('rooms')}
+            onOpenSearch={openSearch}
+            onEditActiveRoom={(room) => setHeaderRoomEditor({ mode: 'edit', room })}
+            onCreateSubRoom={(parentRoom) => setHeaderRoomEditor({ mode: 'create', parentRoom })}
+            onOpenWallpaper={() => setIsRoomWallpaperOpen(true)}
+          />
+
+          <StreamFilterBar
+            activeFilter={filter}
+            onSelectFilter={(nextFilter) => void setFilter(nextFilter, queryRoomIds)}
+          />
 
           <ErrorBoundary fallbackTitle="Message stream error">
             <MessageStream
               roomName={activeRoom?.name ?? 'Vault'}
-              roomWallpaperColor={activeRoom?.wallpaperColor}
-              roomWallpaperImage={activeRoom?.wallpaperImage}
+              queryRoomIds={queryRoomIds}
+              highlightedEntryId={highlightedEntryId}
             />
           </ErrorBoundary>
 
-          <ComposerBar roomId={activeRoomId} />
+          <ComposerBar
+            roomId={activeRoomId}
+            externalFiles={droppedFiles}
+            onClearExternalFiles={() => setDroppedFiles([])}
+          />
         </main>
+
+        <SearchDrawer onJumpToEntry={handleJumpToEntry} />
       </div>
 
-      {isThemeModalOpen && <ThemeWallpaperModal onClose={() => setIsThemeModalOpen(false)} />}
-
-      {headerRoomModal === 'edit' && activeRoom && (
-        <RoomEditorModal
-          mode="edit"
-          room={activeRoom}
-          onClose={() => setHeaderRoomModal(null)}
+      {isAppThemeOpen && <ThemeCustomizer onClose={() => setIsAppThemeOpen(false)} />}
+      {isRoomWallpaperOpen && (
+        <ThemeWallpaperModal
+          initialScope="room"
+          onClose={() => setIsRoomWallpaperOpen(false)}
         />
       )}
-
-      {headerRoomModal === 'subroom' && activeRoom && (
+      {isSettingsOpen && <VaultSettingsModal onClose={() => setIsSettingsOpen(false)} />}
+      {headerRoomEditor && (
         <RoomEditorModal
-          mode="create"
-          parentRoom={activeRoom}
-          onClose={() => setHeaderRoomModal(null)}
+          mode={headerRoomEditor.mode}
+          room={headerRoomEditor.mode === 'edit' ? headerRoomEditor.room : undefined}
+          parentRoom={
+            headerRoomEditor.mode === 'create' ? headerRoomEditor.parentRoom : undefined
+          }
+          onClose={() => setHeaderRoomEditor(null)}
         />
       )}
     </ErrorBoundary>

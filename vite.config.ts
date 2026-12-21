@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 const srcPath = decodeURIComponent(new URL('./src', import.meta.url).pathname).replace(
   /^\/([A-Za-z]:)/,
@@ -8,7 +9,17 @@ const srcPath = decodeURIComponent(new URL('./src', import.meta.url).pathname).r
 );
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: false, // Using public/manifest.webmanifest
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+      },
+    }),
+  ],
   resolve: {
     alias: {
       '@': srcPath,
