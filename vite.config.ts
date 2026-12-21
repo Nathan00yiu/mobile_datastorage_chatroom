@@ -8,7 +8,10 @@ const srcPath = decodeURIComponent(new URL('./src', import.meta.url).pathname).r
   '$1',
 );
 
+const isGitHubPages = process.env.GITHUB_ACTIONS === 'true';
+
 export default defineConfig({
+  base: isGitHubPages ? '/mobile_datastorage_chatroom/' : '/',
   plugins: [
     react(),
     tailwindcss(),
