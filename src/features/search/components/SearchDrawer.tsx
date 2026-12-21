@@ -58,7 +58,10 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
     >
       <header
         className="vault-safe-top flex min-h-14 items-center justify-between border-b px-4"
-        style={{ borderColor: 'var(--vault-border)' }}
+        style={{
+          backgroundColor: 'var(--vault-bg)',
+          borderColor: 'var(--vault-border)',
+        }}
       >
         <div className="flex items-center gap-2">
           <Search className="h-4 w-4" style={{ color: 'var(--vault-accent)' }} />

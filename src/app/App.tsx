@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import type { Room } from '@/domain/models/room';
 import { StartScreen } from '@/features/auth/components/StartScreen';
@@ -17,6 +17,7 @@ import { useStreamStore } from '@/features/stream/store';
 import { ThemeCustomizer } from '@/features/theme/components/ThemeCustomizer';
 import { ThemeWallpaperModal } from '@/features/theme/components/ThemeWallpaperModal';
 import { useThemeStore } from '@/features/theme/store';
+import { useEdgeSwipeBack } from '@/utils/useEdgeSwipeBack';
 
 export function App() {
   const authMode = useAuthStore((s) => s.mode);
@@ -52,6 +53,24 @@ export function App() {
     { mode: 'create'; parentRoom: Room } | { mode: 'edit'; room: Room } | null
   >(null);
   const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
+  const mobileStreamRef = useRef<HTMLElement>(null);
+  const mobileSidebarRef = useRef<HTMLDivElement>(null);
+
+  const handleMobileBack = () => {
+    const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
+    if (activeRoom?.parentId) {
+      selectRoom(activeRoom.parentId);
+      return;
+    }
+    setMobileView('rooms');
+  };
+
+  const edgeSwipeHandlers = useEdgeSwipeBack({
+    enabled: mobileView === 'stream',
+    targetRef: mobileStreamRef,
+    backdropRef: mobileSidebarRef,
+    onSwipeBack: handleMobileBack,
+  });
 
   useEffect(() => {
     loadAuth();
@@ -118,17 +137,25 @@ export function App() {
   return (
     <ErrorBoundary fallbackTitle="Vault encountered an unexpected error">
       <div
-        className="vault-safe-x flex w-screen overflow-hidden"
+        className="vault-safe-x relative flex w-screen overflow-hidden"
         style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
       >
-        <RoomSidebar
-          className={mobileView === 'rooms' ? 'flex' : 'hidden md:flex'}
-          onOpenThemeCustomizer={() => setIsAppThemeOpen(true)}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onRoomSelected={() => setMobileView('stream')}
-        />
+        <div
+          ref={mobileSidebarRef}
+          className={`h-full w-full shrink-0 md:w-auto ${
+            mobileView === 'rooms' ? 'relative z-10 flex' : 'absolute inset-0 z-0 flex md:static md:z-auto'
+          }`}
+        >
+          <RoomSidebar
+            onOpenThemeCustomizer={() => setIsAppThemeOpen(true)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onRoomSelected={() => setMobileView('stream')}
+          />
+        </div>
 
         <main
+          ref={mobileStreamRef}
+          {...edgeSwipeHandlers}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes('Files')) {
               e.preventDefault();
@@ -146,15 +173,18 @@ export function App() {
             const files = Array.from(e.dataTransfer.files ?? []);
             if (files.length > 0) setDroppedFiles(files);
           }}
-          className={`relative min-w-0 flex-1 flex-col ${
+          style={{ backgroundColor: 'var(--vault-bg)' }}
+          className={`vault-mobile-stream relative z-10 min-w-0 flex-1 flex-col shadow-2xl md:shadow-none ${
             mobileView === 'stream' ? 'flex' : 'hidden md:flex'
           }`}
         >
           {isDraggingFiles && (
-            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed bg-black/50 backdrop-blur-[1px]"
+            <div
+              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed bg-black/50 backdrop-blur-[1px]"
               style={{ borderColor: 'var(--vault-accent)' }}
             >
-              <p className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
+              <p
+                className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
                 style={{ backgroundColor: 'var(--vault-accent)' }}
               >
                 Drop images or files to upload
@@ -163,7 +193,7 @@ export function App() {
           )}
 
           <RoomBreadcrumbs
-            onBackMobile={() => setMobileView('rooms')}
+            onBackMobile={handleMobileBack}
             onOpenSearch={openSearch}
             onEditActiveRoom={(room) => setHeaderRoomEditor({ mode: 'edit', room })}
             onCreateSubRoom={(parentRoom) => setHeaderRoomEditor({ mode: 'create', parentRoom })}
@@ -194,20 +224,13 @@ export function App() {
       </div>
 
       {isAppThemeOpen && <ThemeCustomizer onClose={() => setIsAppThemeOpen(false)} />}
-      {isRoomWallpaperOpen && (
-        <ThemeWallpaperModal
-          initialScope="room"
-          onClose={() => setIsRoomWallpaperOpen(false)}
-        />
-      )}
+      {isRoomWallpaperOpen && <ThemeWallpaperModal initialScope="room" onClose={() => setIsRoomWallpaperOpen(false)} />}
       {isSettingsOpen && <VaultSettingsModal onClose={() => setIsSettingsOpen(false)} />}
       {headerRoomEditor && (
         <RoomEditorModal
           mode={headerRoomEditor.mode}
           room={headerRoomEditor.mode === 'edit' ? headerRoomEditor.room : undefined}
-          parentRoom={
-            headerRoomEditor.mode === 'create' ? headerRoomEditor.parentRoom : undefined
-          }
+          parentRoom={headerRoomEditor.mode === 'create' ? headerRoomEditor.parentRoom : undefined}
           onClose={() => setHeaderRoomEditor(null)}
         />
       )}

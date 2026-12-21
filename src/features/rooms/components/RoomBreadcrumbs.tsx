@@ -27,7 +27,7 @@ export function RoomBreadcrumbs({
     <header
       className="vault-chrome vault-safe-top flex min-h-14 items-center justify-between gap-2 border-b px-3 md:px-4"
       style={{
-        backgroundColor: 'var(--vault-sidebar-bg)',
+        backgroundColor: 'var(--vault-bg)',
         borderColor: 'var(--vault-border)',
       }}
     >
@@ -35,7 +35,7 @@ export function RoomBreadcrumbs({
         <button
           type="button"
           onClick={onBackMobile}
-          aria-label="Back to rooms"
+          aria-label={activeRoom?.parentId ? 'Back to parent room' : 'Back to rooms'}
           className="vault-interactive mr-1 flex h-11 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 md:hidden"
           style={{ color: 'var(--vault-text-primary)' }}
         >

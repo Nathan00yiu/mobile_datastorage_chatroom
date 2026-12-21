@@ -42,9 +42,69 @@ select {
   -webkit-touch-callout: none;
 }
 
+.vault-message-bubble {
+  -webkit-touch-callout: none;
+}
+
+.vault-bubble-actions {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .vault-bubble-container:hover .vault-bubble-actions,
+  .vault-bubble-actions:focus-within {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+.vault-link-url {
+  text-rendering: optimizeLegibility;
+}
+
+.vault-message-time {
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+
+.vault-context-backdrop {
+  background: rgb(0 0 0 / 24%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.vault-context-menu {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
+  overflow-y: auto;
+  color: var(--vault-text-primary);
+}
+
+.vault-context-menu-item {
+  min-height: 40px;
+  text-align: left;
+}
+
+.vault-context-menu-item:hover,
+.vault-context-menu-item:focus-visible {
+  background: rgb(255 255 255 / 8%);
+}
+
+.vault-context-menu-divider {
+  border-color: var(--vault-border);
+}
+
+.vault-copy-toast {
+  background: var(--vault-surface-elevated);
+  color: var(--vault-text-primary);
+}
+
 .vault-selectable-text {
   user-select: text;
   -webkit-user-select: text;
+}
+
+.vault-mobile-stream {
+  touch-action: pan-y;
 }
 
 .vault-scroll-pane {
@@ -64,6 +124,7 @@ select {
 /* iOS Home Screen / standalone PWA safe-area insets */
 .vault-safe-top {
   padding-top: env(safe-area-inset-top, 0px);
+  background-color: var(--vault-bg);
 }
 
 .vault-safe-bottom {

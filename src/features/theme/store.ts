@@ -3,6 +3,43 @@ import { getRepositories } from '@/data/repositories/container';
 import type { ThemeConfig, ThemeTokens } from '@/domain/models/theme';
 import { PRESET_THEMES } from './presets';
 
+let pwaManifestObjectUrl: string | null = null;
+
+function syncPwaManifestSurfaceColor(surfaceColor: string): void {
+  const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (!manifestLink || typeof URL.createObjectURL !== 'function') return;
+
+  const appBaseUrl = new URL('./', document.baseURI);
+  const manifest = {
+    name: 'Self-Chat Vault',
+    short_name: 'Chat Vault',
+    description: 'Private, local-first WhatsApp-style personal data vault.',
+    start_url: appBaseUrl.href,
+    scope: appBaseUrl.href,
+    display: 'standalone',
+    orientation: 'any',
+    theme_color: surfaceColor,
+    background_color: surfaceColor,
+    icons: [
+      { src: new URL('icons/icon-192.png', appBaseUrl).href, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: new URL('icons/icon-512.png', appBaseUrl).href, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      {
+        src: new URL('icons/icon-512-maskable.png', appBaseUrl).href,
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+    ],
+  };
+  const nextUrl = URL.createObjectURL(
+    new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }),
+  );
+  const previousUrl = pwaManifestObjectUrl;
+  manifestLink.href = nextUrl;
+  pwaManifestObjectUrl = nextUrl;
+  if (previousUrl) URL.revokeObjectURL(previousUrl);
+}
+
 export function applyThemeTokensToRoot(tokens: ThemeTokens): void {
   const root = document.documentElement.style;
   root.setProperty('--vault-bg', tokens.bg);
@@ -19,8 +56,9 @@ export function applyThemeTokensToRoot(tokens: ThemeTokens): void {
 
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   if (themeColorMeta) {
-    themeColorMeta.setAttribute('content', tokens.sidebarBg);
+    themeColorMeta.setAttribute('content', tokens.bg);
   }
+  syncPwaManifestSurfaceColor(tokens.bg);
 }
 
 interface ThemeState {

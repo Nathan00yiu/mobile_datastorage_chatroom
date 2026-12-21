@@ -327,7 +327,10 @@ export function RoomSidebar({
         }}
       >
         {/* Top Action Bar */}
-        <header className="vault-safe-top flex items-center justify-between px-4 pt-2 pb-1">
+        <header
+          className="vault-safe-top flex items-center justify-between px-4 pt-2 pb-1"
+          style={{ backgroundColor: 'var(--vault-bg)' }}
+        >
           <div className="relative">
             <button
               type="button"

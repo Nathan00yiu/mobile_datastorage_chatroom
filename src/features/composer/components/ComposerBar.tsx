@@ -1,6 +1,7 @@
 import { Code2, FileText, ImagePlus, Paperclip, SendHorizontal, X } from 'lucide-react';
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -83,6 +84,14 @@ export function ComposerBar({
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
+  }, [text, mode]);
 
   useEffect(() => {
     if (externalFiles.length > 0) {
@@ -291,6 +300,7 @@ export function ComposerBar({
         </button>
 
         <textarea
+          ref={textareaRef}
           rows={mode === 'code' ? 4 : 1}
           disabled={!roomId}
           value={text}

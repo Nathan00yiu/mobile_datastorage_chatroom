@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Check, Copy, ExternalLink, Pencil, Pin, Star, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRoomsStore } from '@/features/rooms/store';
 import { useStreamStore, type StreamEntry } from '@/features/stream/store';
@@ -10,7 +10,10 @@ import { CodeBlockView } from './CodeBlockView';
 import { MediaAttachmentView } from './MediaAttachmentView';
 
 function formatTime(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 function estimateEntryHeight(entry: StreamEntry): number {
@@ -31,12 +34,16 @@ function EntryBubble({
   entry,
   originRoomLabel,
   isHighlighted,
-  onRequestDelete,
+  isContextFocused,
+  onLongPress,
+  onDismissContextMenu,
 }: {
   entry: StreamEntry;
   originRoomLabel?: string;
   isHighlighted?: boolean;
-  onRequestDelete: (entry: StreamEntry) => void;
+  isContextFocused: boolean;
+  onLongPress: (entry: StreamEntry, rect: DOMRect) => void;
+  onDismissContextMenu: () => void;
 }) {
   const updateEntry = useStreamStore((s) => s.updateEntry);
   const editingEntryId = useStreamStore((s) => s.editingEntryId);
@@ -46,7 +53,63 @@ function EntryBubble({
   const [draft, setDraft] = useState(entry.content);
   const [editingLinkTitle, setEditingLinkTitle] = useState(false);
   const [linkTitleDraft, setLinkTitleDraft] = useState(entry.linkMeta?.title ?? '');
+  const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
   const isEditing = editingEntryId === entry.id;
+
+  useEffect(() => {
+    return () => {
+      if (pressTimerRef.current) clearTimeout(pressTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (editingEntryId === entry.id) setDraft(entry.content);
+  }, [editingEntryId, entry.content, entry.id]);
+
+  const cancelLongPress = () => {
+    if (pressTimerRef.current) {
+      clearTimeout(pressTimerRef.current);
+      pressTimerRef.current = null;
+    }
+    pressStartRef.current = null;
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    cancelLongPress();
+    longPressTriggeredRef.current = false;
+    pressStartRef.current = { x: event.clientX, y: event.clientY };
+    const bubble = event.currentTarget;
+    pressTimerRef.current = setTimeout(() => {
+      pressTimerRef.current = null;
+      longPressTriggeredRef.current = true;
+      if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
+      onLongPress(entry, bubble.getBoundingClientRect());
+    }, 420);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = pressStartRef.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+      cancelLongPress();
+    }
+  };
+
+  const handlePointerUp = () => {
+    if (!longPressTriggeredRef.current) cancelLongPress();
+  };
+
+  const handleBubbleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (isContextFocused) onDismissContextMenu();
+  };
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(entry.content);
@@ -64,16 +127,17 @@ function EntryBubble({
 
   const handleToggleChecklistItem = async (itemId: string) => {
     if (!entry.checklistItems) return;
-    const nextItems = entry.checklistItems.map((it) =>
-      it.id === itemId ? { ...it, done: !it.done } : it,
-    );
+    const nextItems = entry.checklistItems.map((it) => (it.id === itemId ? { ...it, done: !it.done } : it));
     await updateEntry(entry.id, { checklistItems: nextItems });
   };
 
   const handleSaveLinkTitle = async () => {
     if (!entry.linkMeta) return;
     await updateEntry(entry.id, {
-      linkMeta: { ...entry.linkMeta, title: linkTitleDraft.trim() || undefined },
+      linkMeta: {
+        ...entry.linkMeta,
+        title: linkTitleDraft.trim() || undefined,
+      },
     });
     setEditingLinkTitle(false);
   };
@@ -81,11 +145,19 @@ function EntryBubble({
   return (
     <div className="vault-bubble-container group flex justify-end px-4 py-1">
       <div
-        className="relative max-w-[82%] rounded-xl px-3.5 py-2 shadow-sm transition-shadow md:max-w-[72%]"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onClick={handleBubbleClick}
+        className={`vault-message-bubble relative max-w-[82%] rounded-xl px-3.5 py-2 shadow-sm transition-[box-shadow,transform] md:max-w-[72%] ${
+          isContextFocused ? 'vault-message-bubble-focused' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-bubble-out)',
           opacity: entry.optimisticStatus === 'pending' ? 0.8 : 1,
           boxShadow: isHighlighted ? '0 0 0 2px var(--vault-accent)' : undefined,
+          transform: isContextFocused ? 'scale(0.98)' : undefined,
         }}
       >
         <div className="mb-1 flex items-center justify-between gap-3">
@@ -104,7 +176,7 @@ function EntryBubble({
           )}
 
           <div
-            className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+            className="vault-bubble-actions flex items-center gap-0.5 opacity-0 transition-opacity"
             style={{ color: 'var(--vault-text-muted)' }}
           >
             <button
@@ -126,15 +198,6 @@ function EntryBubble({
             </button>
             <button
               type="button"
-              onClick={() => updateEntry(entry.id, { isPinned: !entry.isPinned })}
-              aria-label={entry.isPinned ? 'Unpin entry' : 'Pin entry'}
-              className="vault-interactive rounded p-1 hover:bg-black/20"
-              style={{ color: entry.isPinned ? 'var(--vault-accent)' : undefined }}
-            >
-              <Pin className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setDraft(entry.content);
                 setEditingEntryId(entry.id);
@@ -143,14 +206,6 @@ function EntryBubble({
               className="vault-interactive rounded p-1 hover:bg-black/20"
             >
               <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onRequestDelete(entry)}
-              aria-label="Delete entry"
-              className="vault-interactive rounded p-1 hover:bg-black/20"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -184,11 +239,7 @@ function EntryBubble({
             </div>
           </div>
         ) : entry.type === 'code' ? (
-          <CodeBlockView
-            code={entry.content}
-            language={entry.codeMeta?.language}
-            filename={entry.codeMeta?.filename}
-          />
+          <CodeBlockView code={entry.content} language={entry.codeMeta?.language} filename={entry.codeMeta?.filename} />
         ) : entry.type === 'link' && entry.linkMeta ? (
           <div className="space-y-1.5">
             <a
@@ -201,7 +252,7 @@ function EntryBubble({
                 <p className="truncate text-xs font-semibold">
                   {entry.linkMeta.title || entry.linkMeta.domain || entry.linkMeta.url}
                 </p>
-                <p className="truncate text-[11px]" style={{ color: 'var(--vault-text-muted)' }}>
+                <p className="vault-link-url truncate text-[11px]" style={{ color: 'var(--vault-text-muted)' }}>
                   {entry.linkMeta.url}
                 </p>
               </div>
@@ -242,10 +293,7 @@ function EntryBubble({
         ) : entry.type === 'checklist' && entry.checklistItems ? (
           <div className="space-y-1.5">
             {entry.checklistItems.map((item) => (
-              <label
-                key={item.id}
-                className="vault-interactive flex cursor-pointer items-center gap-2 text-sm"
-              >
+              <label key={item.id} className="vault-interactive flex cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={item.done}
@@ -287,10 +335,8 @@ function EntryBubble({
         >
           {entry.isPinned && <Pin className="h-3 w-3" style={{ color: 'var(--vault-accent)' }} />}
           {entry.isStarred && <Star className="h-3 w-3 text-yellow-400" fill="currentColor" />}
-          {entry.optimisticStatus === 'failed' && (
-            <span className="text-red-400">Failed to save</span>
-          )}
-          <span>{formatTime(entry.createdAt)}</span>
+          {entry.optimisticStatus === 'failed' && <span className="text-red-400">Failed to save</span>}
+          <span className="vault-message-time">{formatTime(entry.createdAt)}</span>
         </div>
       </div>
     </div>
@@ -311,8 +357,17 @@ export function MessageStream({
   const isLoading = useStreamStore((s) => s.isLoading);
   const loadOlder = useStreamStore((s) => s.loadOlder);
   const deleteEntry = useStreamStore((s) => s.deleteEntry);
+  const updateEntry = useStreamStore((s) => s.updateEntry);
+  const setEditingEntryId = useStreamStore((s) => s.setEditingEntryId);
 
   const [deletingEntry, setDeletingEntry] = useState<StreamEntry | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    entry: StreamEntry;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [copyToast, setCopyToast] = useState(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const includeDescendants = useRoomsStore((s) => s.includeDescendants);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
@@ -327,6 +382,21 @@ export function MessageStream({
   const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
   const activeTheme = themes.find((t) => t.id === activeThemeId);
   const showOriginBadges = Boolean(includeDescendants && activeRoom && activeRoom.depth < 3);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('keydown', dismissOnEscape);
+    return () => window.removeEventListener('keydown', dismissOnEscape);
+  }, [contextMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const customBgColor = activeRoom?.wallpaperColor ?? undefined;
   const customBgImage = activeRoom?.wallpaperImage ?? activeTheme?.wallpaperImage ?? null;
@@ -388,10 +458,35 @@ export function MessageStream({
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    if (contextMenu) setContextMenu(null);
     prevScrollHeightRef.current = el.scrollHeight;
     if (el.scrollTop < 240 && hasMore && !isLoading) {
       void loadOlder(queryRoomIds);
     }
+  };
+
+  const handleLongPress = (entry: StreamEntry, rect: DOMRect) => {
+    const menuWidth = 224;
+    const menuHeight = 224;
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+    const left = Math.min(
+      Math.max(8, rect.left + rect.width / 2 - menuWidth / 2),
+      Math.max(8, viewportWidth - menuWidth - 8),
+    );
+    const preferredTop = rect.top >= menuHeight + 12 ? rect.top - menuHeight - 8 : rect.bottom + 8;
+    const top = Math.min(Math.max(8, preferredTop), Math.max(8, viewportHeight - menuHeight - 8));
+    setContextMenu({ entry, left, top });
+  };
+
+  const handleMenuCopy = async () => {
+    if (!contextMenu) return;
+    const copied = await copyTextToClipboard(contextMenu.entry.content);
+    setContextMenu(null);
+    if (!copied) return;
+    setCopyToast(true);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setCopyToast(false), 1200);
   };
 
   if (isLoading && entries.length === 0) {
@@ -437,13 +532,16 @@ export function MessageStream({
                     left: 0,
                     width: '100%',
                     transform: `translateY(${vItem.start}px)`,
+                    zIndex: contextMenu?.entry.id === entry.id ? 50 : undefined,
                   }}
                 >
                   <EntryBubble
                     entry={entry}
                     originRoomLabel={originLabel}
                     isHighlighted={entry.id === highlightedEntryId}
-                    onRequestDelete={setDeletingEntry}
+                    isContextFocused={contextMenu?.entry.id === entry.id}
+                    onLongPress={handleLongPress}
+                    onDismissContextMenu={() => setContextMenu(null)}
                   />
                 </div>
               );
@@ -451,6 +549,94 @@ export function MessageStream({
           </div>
         )}
       </div>
+
+      {contextMenu && (
+        <>
+          <div
+            className="vault-context-backdrop fixed inset-0 z-40"
+            aria-hidden="true"
+            onClick={() => setContextMenu(null)}
+          />
+          <div
+            className="vault-context-menu fixed z-[60] w-56 rounded-2xl border p-1.5 shadow-2xl"
+            role="menu"
+            aria-label="Message actions"
+            style={{
+              left: contextMenu.left,
+              top: contextMenu.top,
+              backgroundColor: 'var(--vault-surface-elevated)',
+              borderColor: 'var(--vault-border)',
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              onClick={() => void handleMenuCopy()}
+            >
+              <Copy className="h-4 w-4" /> Copy
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              onClick={() => {
+                setEditingEntryId(contextMenu.entry.id);
+                setContextMenu(null);
+              }}
+            >
+              <Pencil className="h-4 w-4" /> Edit
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              onClick={() => {
+                void updateEntry(contextMenu.entry.id, {
+                  isStarred: !contextMenu.entry.isStarred,
+                });
+                setContextMenu(null);
+              }}
+            >
+              <Star className="h-4 w-4" fill={contextMenu.entry.isStarred ? 'currentColor' : 'none'} />
+              {contextMenu.entry.isStarred ? 'Unstar' : 'Star'}
+            </button>
+            <div className="vault-context-menu-divider my-1.5 border-t" />
+            <button
+              type="button"
+              role="menuitem"
+              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              onClick={() => {
+                void updateEntry(contextMenu.entry.id, {
+                  isPinned: !contextMenu.entry.isPinned,
+                });
+                setContextMenu(null);
+              }}
+            >
+              <Pin className="h-4 w-4" />
+              {contextMenu.entry.isPinned ? 'Unpin' : 'Pin'}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm text-red-400"
+              onClick={() => {
+                setDeletingEntry(contextMenu.entry);
+                setContextMenu(null);
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Delete
+            </button>
+          </div>
+        </>
+      )}
+
+      {copyToast && (
+        <div className="vault-copy-toast fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium shadow-lg">
+          Copied
+        </div>
+      )}
 
       {deletingEntry && (
         <ConfirmDialog
