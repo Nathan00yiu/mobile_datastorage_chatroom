@@ -2,6 +2,8 @@
 
 A private, single-user, WhatsApp-style personal data-storage web app built for fast capture, organization, and retrieval. Everything runs **local-first in IndexedDB** with zero backend required, and optionally syncs to your private Google Drive `appDataFolder`.
 
+https://nathan00yiu.github.io/mobile_datastorage_chatroom/
+
 ---
 
 ## Features
