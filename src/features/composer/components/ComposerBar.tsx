@@ -70,10 +70,12 @@ function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => voi
 
 export function ComposerBar({
   roomId,
+  keyboardOpen = false,
   externalFiles = [],
   onClearExternalFiles,
 }: {
   roomId: string | null;
+  keyboardOpen?: boolean;
   externalFiles?: File[];
   onClearExternalFiles?: () => void;
 }) {
@@ -197,11 +199,13 @@ export function ComposerBar({
 
   return (
     <footer
-      className="vault-chrome border-t px-3 pt-2.5 md:px-4"
+      className="vault-chrome shrink-0 border-t px-3 pt-2.5 md:px-4"
       style={{
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',
-        paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+        paddingBottom: keyboardOpen
+          ? '8px'
+          : 'max(8px, env(safe-area-inset-bottom, 0px))',
       }}
     >
       {stagedFiles.length > 0 && (
@@ -309,7 +313,7 @@ export function ComposerBar({
           onKeyDown={handleKeyDown}
           placeholder=""
           aria-label="Message input"
-          className={`vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-base outline-none ${
+          className={`vault-composer-input vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-base outline-none ${
             mode === 'code' ? 'font-mono' : ''
           }`}
           style={{

@@ -43,7 +43,11 @@ export function App() {
   const closeSearch = useSearchStore((s) => s.closeSearch);
 
   const [mobileView, setMobileView] = useState<'rooms' | 'stream'>('rooms');
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const [viewport, setViewport] = useState<{
+    height: number;
+    offsetTop: number;
+    keyboardOpen: boolean;
+  } | null>(null);
   const [isAppThemeOpen, setIsAppThemeOpen] = useState(false);
   const [isRoomWallpaperOpen, setIsRoomWallpaperOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -79,13 +83,45 @@ export function App() {
     void hydrateSearch();
   }, [loadAuth, loadTheme, loadRooms, hydrateSearch]);
 
-  // Mobile virtual keyboard (visualViewport) support
+  // Keep the app shell aligned with Safari's visible viewport while the keyboard animates.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const handleResize = () => setViewportHeight(vv.height);
-    vv.addEventListener('resize', handleResize);
-    return () => vv.removeEventListener('resize', handleResize);
+    let frame = 0;
+    const updateViewport = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setViewport({
+          height: vv.height,
+          offsetTop: vv.offsetTop,
+          keyboardOpen: vv.height < window.innerHeight - 100,
+        });
+      });
+    };
+    updateViewport();
+    vv.addEventListener('resize', updateViewport);
+    vv.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv.removeEventListener('resize', updateViewport);
+      vv.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, []);
+
+  useEffect(() => {
+    const resetDocumentScroll = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches('.vault-composer-input')) return;
+      requestAnimationFrame(() => {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      });
+    };
+    document.addEventListener('focusin', resetDocumentScroll);
+    return () => document.removeEventListener('focusin', resetDocumentScroll);
   }, []);
 
   // Global keyboard shortcuts (Cmd/Ctrl+K for search, Escape to close overlays)
@@ -138,7 +174,10 @@ export function App() {
     <ErrorBoundary fallbackTitle="Vault encountered an unexpected error">
       <div
         className="vault-safe-x relative flex w-screen overflow-hidden"
-        style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
+        style={{
+          height: viewport ? `${viewport.height}px` : '100dvh',
+          transform: `translate3d(0, ${viewport?.offsetTop ?? 0}px, 0)`,
+        }}
       >
         <div
           ref={mobileSidebarRef}
@@ -174,7 +213,7 @@ export function App() {
             if (files.length > 0) setDroppedFiles(files);
           }}
           style={{ backgroundColor: 'var(--vault-bg)' }}
-          className={`vault-mobile-stream relative z-10 min-w-0 flex-1 flex-col shadow-2xl md:shadow-none ${
+          className={`vault-mobile-stream relative z-10 min-h-0 min-w-0 flex-1 flex-col overflow-hidden shadow-2xl md:shadow-none ${
             mobileView === 'stream' ? 'flex' : 'hidden md:flex'
           }`}
         >
@@ -215,6 +254,7 @@ export function App() {
 
           <ComposerBar
             roomId={activeRoomId}
+            keyboardOpen={viewport?.keyboardOpen ?? false}
             externalFiles={droppedFiles}
             onClearExternalFiles={() => setDroppedFiles([])}
           />

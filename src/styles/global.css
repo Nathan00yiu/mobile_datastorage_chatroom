@@ -17,6 +17,11 @@ body,
   touch-action: pan-y;
 }
 
+#root {
+  position: fixed;
+  inset: 0;
+}
+
 /* Prevent iOS Safari auto-zoom on input/textarea focus */
 input,
 textarea,
@@ -105,6 +110,11 @@ select {
 
 .vault-mobile-stream {
   touch-action: pan-y;
+}
+
+.vault-composer-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--vault-border);
 }
 
 .vault-scroll-pane {

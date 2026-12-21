@@ -16,7 +16,7 @@ export function StreamFilterBar({
 }) {
   return (
     <div
-      className="vault-chrome vault-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2"
+      className="vault-chrome vault-no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b px-4 py-2"
       style={{
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',

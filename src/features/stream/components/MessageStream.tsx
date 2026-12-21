@@ -505,7 +505,7 @@ export function MessageStream({
         ref={scrollContainerRef}
         onScroll={handleScroll}
         style={wallpaperStyle}
-        className="vault-wallpaper vault-scroll-pane flex-1 overflow-y-auto py-4"
+        className="vault-wallpaper vault-scroll-pane min-h-0 flex-1 overflow-y-auto py-4"
       >
         {entries.length > 0 && (
           <div

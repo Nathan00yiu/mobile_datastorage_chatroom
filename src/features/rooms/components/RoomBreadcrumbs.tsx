@@ -25,7 +25,7 @@ export function RoomBreadcrumbs({
 
   return (
     <header
-      className="vault-chrome vault-safe-top flex min-h-14 items-center justify-between gap-2 border-b px-3 md:px-4"
+      className="vault-chrome vault-safe-top flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 md:px-4"
       style={{
         backgroundColor: 'var(--vault-bg)',
         borderColor: 'var(--vault-border)',
