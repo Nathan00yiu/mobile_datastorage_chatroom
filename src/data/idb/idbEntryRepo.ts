@@ -13,6 +13,7 @@ import type {
   EntryIndexRecord,
   EntryQueryOptions,
   EntryRepository,
+  RoomLatestPreview,
   StreamFilter,
 } from '../repositories/types';
 import { db, type VaultDatabase } from './db';
@@ -70,6 +71,23 @@ export class IdbEntryRepository implements EntryRepository {
         counts[e.roomId] = (counts[e.roomId] ?? 0) + 1;
       });
     return counts;
+  }
+
+  async getLatestByRoom(): Promise<Record<string, RoomLatestPreview>> {
+    const latest: Record<string, RoomLatestPreview> = {};
+    await this.database.entries
+      .filter((e) => e.deletedAt === null)
+      .each((e) => {
+        const cur = latest[e.roomId];
+        if (!cur || e.createdAt > cur.createdAt) {
+          latest[e.roomId] = {
+            content: e.content,
+            createdAt: e.createdAt,
+            type: e.type,
+          };
+        }
+      });
+    return latest;
   }
 
   async getById(id: string): Promise<Entry | null> {

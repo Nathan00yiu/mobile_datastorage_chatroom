@@ -1,17 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0b141a" />
+  <rect width="512" height="512" rx="112" fill="#25D366" />
+  <!-- White WhatsApp-style speech bubble ring -->
   <path
-    d="M256 96c-88.366 0-160 66.262-160 148 0 38.68 16.05 73.9 42.36 100.34L116 408l69.84-21.56C207.28 394.52 231.02 399 256 399c88.366 0 160-66.262 160-148S344.366 96 256 96z"
-    fill="#00a884"
-  />
-  <rect x="206" y="232" width="100" height="82" rx="16" fill="#0b141a" />
-  <path
-    d="M226 232v-24c0-16.569 13.431-30 30-30s30 13.431 30 30v24"
+    d="M256 96c-88.366 0-160 69.844-160 156 0 33.76 11.02 65.02 29.74 90.58L104 416l76.12-20.02C202.98 404.96 228.88 408 256 408c88.366 0 160-69.844 160-156S344.366 96 256 96z"
     fill="none"
-    stroke="#0b141a"
-    stroke-width="18"
+    stroke="#FFFFFF"
+    stroke-width="34"
+    stroke-linejoin="round"
+  />
+  <!-- White padlock replacing the phone handset -->
+  <path
+    d="M218 242v-28c0-20.987 17.013-38 38-38s38 17.013 38 38v28"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="24"
     stroke-linecap="round"
   />
-  <circle cx="256" cy="270" r="11" fill="#00a884" />
-  <rect x="251" y="274" width="10" height="18" rx="5" fill="#00a884" />
+  <rect x="196" y="238" width="120" height="92" rx="20" fill="#FFFFFF" />
+  <circle cx="256" cy="278" r="12" fill="#25D366" />
+  <rect x="250" y="282" width="12" height="22" rx="6" fill="#25D366" />
 </svg>

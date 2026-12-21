@@ -31,9 +31,16 @@ export interface RoomRepository {
   softDelete(id: string): Promise<string[]>;
 }
 
+export interface RoomLatestPreview {
+  content: string;
+  createdAt: number;
+  type: EntryType;
+}
+
 export interface EntryRepository {
   queryStream(options: EntryQueryOptions): Promise<{ items: Entry[]; hasMore: boolean }>;
   getCountsByRoom(): Promise<Record<string, number>>;
+  getLatestByRoom(): Promise<Record<string, RoomLatestPreview>>;
   getById(id: string): Promise<Entry | null>;
   getAllForIndexing(): Promise<EntryIndexRecord[]>;
   create(input: CreateEntryInput): Promise<Entry>;

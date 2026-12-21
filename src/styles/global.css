@@ -4,14 +4,24 @@
 html,
 body,
 #root {
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   background-color: var(--vault-bg);
   color: var(--vault-text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+  touch-action: pan-y;
+}
+
+/* Prevent iOS Safari auto-zoom on input/textarea focus */
+input,
+textarea,
+select {
+  font-size: 16px;
 }
 
 /* Native-smooth anti-misclick defaults */
@@ -39,6 +49,7 @@ body,
 
 .vault-scroll-pane {
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .vault-no-scrollbar {
@@ -70,11 +81,9 @@ body,
   outline-offset: 2px;
 }
 
-/* Subtle WhatsApp-inspired dark/light wallpaper pattern or custom image */
+/* Subtle WhatsApp-inspired dark/light wallpaper pattern */
 .vault-wallpaper {
   background-color: var(--vault-wallpaper-tint);
-  background-image: var(--vault-wallpaper-image, radial-gradient(var(--vault-border) 1px, transparent 1px));
-  background-size: var(--vault-wallpaper-size, 20px 20px);
-  background-position: center;
-  background-repeat: var(--vault-wallpaper-repeat, repeat);
+  background-image: radial-gradient(var(--vault-border) 1px, transparent 1px);
+  background-size: 20px 20px;
 }

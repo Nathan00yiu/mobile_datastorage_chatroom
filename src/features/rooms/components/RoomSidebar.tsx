@@ -3,6 +3,8 @@ import {
   ChevronDown,
   ChevronRight,
   FolderInput,
+  FolderPlus,
+  MoreHorizontal,
   Palette,
   Pencil,
   Pin,
@@ -10,219 +12,215 @@ import {
   Search,
   Settings,
   Trash2,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import type { RoomLatestPreview } from '@/data/repositories/types';
 import type { Room } from '@/domain/models/room';
 import type { RoomTreeNode } from '@/domain/tree/roomTree';
 import { useRoomsStore } from '@/features/rooms/store';
-import { useSafeTap } from '@/utils/useSafeTap';
 import { MoveRoomModal } from './MoveRoomModal';
 import { RoomEditorModal } from './RoomEditorModal';
 
-interface RoomRowProps {
-  node: RoomTreeNode;
-  activeRoomId: string | null;
-  expandedIds: Set<string>;
-  entryCounts: Record<string, number>;
-  onSelect: (id: string) => void;
-  onToggleExpand: (id: string) => void;
-  onStartSubRoom: (parentRoom: Room) => void;
-  onEditRoom: (room: Room) => void;
-  onTogglePin: (room: Room) => void;
-  onToggleArchive: (room: Room) => void;
-  onMove: (room: Room) => void;
-  onDelete: (id: string) => void;
+type RoomFilterChip = 'all' | 'pinned' | 'subrooms' | 'archived';
+
+function formatRowTime(epochMs?: number): string {
+  if (!epochMs) return '';
+  const d = new Date(epochMs);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function RoomRow({
+interface FlatRoomRowProps {
+  node: RoomTreeNode;
+  isActive: boolean;
+  isExpanded: boolean;
+  entryCount: number;
+  latest?: RoomLatestPreview;
+  parentPathLabel?: string;
+  onSelect: (id: string) => void;
+  onToggleExpand: (id: string) => void;
+  onOpenActions: (room: Room) => void;
+}
+
+function FlatRoomRow({
   node,
-  activeRoomId,
-  expandedIds,
-  entryCounts,
+  isActive,
+  isExpanded,
+  entryCount,
+  latest,
+  parentPathLabel,
   onSelect,
   onToggleExpand,
-  onStartSubRoom,
-  onEditRoom,
-  onTogglePin,
-  onToggleArchive,
-  onMove,
-  onDelete,
-}: RoomRowProps) {
-  const { room, children, descendantRoomCount } = node;
-  const isActive = room.id === activeRoomId;
+  onOpenActions,
+}: FlatRoomRowProps) {
+  const { room, children } = node;
   const hasChildren = children.length > 0;
-  const isExpanded = expandedIds.has(room.id);
-  const count = entryCounts[room.id] ?? 0;
 
-  const safeTap = useSafeTap({ onTap: () => onSelect(room.id) });
+  const startRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const cancelledRef = useRef(false);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressedRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const isNestedButton = (e: PointerEvent<HTMLElement>) => {
+    if (!(e.target instanceof Element)) return false;
+    const btn = e.target.closest('button');
+    return btn !== null && btn !== e.currentTarget;
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (isNestedButton(e)) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    startRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    cancelledRef.current = false;
+    longPressedRef.current = false;
+    clearLongPress();
+    longPressTimerRef.current = setTimeout(() => {
+      longPressedRef.current = true;
+      onOpenActions(room);
+    }, 480);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (!startRef.current || startRef.current.pointerId !== e.pointerId || cancelledRef.current) {
+      return;
+    }
+    if (Math.hypot(e.clientX - startRef.current.x, e.clientY - startRef.current.y) > 8) {
+      cancelledRef.current = true;
+      clearLongPress();
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent<HTMLElement>) => {
+    clearLongPress();
+    if (!startRef.current || startRef.current.pointerId !== e.pointerId) return;
+    const wasCancelled = cancelledRef.current || longPressedRef.current;
+    startRef.current = null;
+    cancelledRef.current = false;
+    if (!wasCancelled) {
+      onSelect(room.id);
+    }
+  };
+
+  const onPointerCancel = () => {
+    clearLongPress();
+    startRef.current = null;
+    cancelledRef.current = false;
+  };
+
+  const previewText = latest
+    ? latest.type === 'media'
+      ? `📎 ${latest.content}`
+      : latest.type === 'code'
+        ? `</> ${latest.content}`
+        : latest.content
+    : parentPathLabel || room.description || '';
 
   return (
-    <div>
+    <div
+      role="button"
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onOpenActions(room);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(room.id);
+        }
+      }}
+      className="vault-interactive flex min-h-[72px] w-full cursor-pointer items-center gap-3 pl-4 transition-colors active:bg-white/5"
+      style={{
+        backgroundColor: isActive ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
+        paddingLeft: `${16 + (room.depth - 1) * 14}px`,
+      }}
+    >
+      {/* Left: 48px circular avatar */}
       <div
-        role="button"
-        tabIndex={0}
-        {...safeTap}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelect(room.id);
-          }
-        }}
-        className="vault-interactive group flex min-h-[44px] cursor-pointer items-center justify-between rounded-lg py-1.5 pr-2 transition-colors"
-        style={{
-          backgroundColor: isActive ? 'var(--vault-surface-elevated)' : 'transparent',
-          paddingLeft: `${8 + (room.depth - 1) * 12}px`,
-        }}
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl"
+        style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          {hasChildren ? (
-            <button
-              type="button"
-              aria-label={isExpanded ? `Collapse ${room.name}` : `Expand ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpand(room.id);
-              }}
-              className="vault-interactive flex h-7 w-6 shrink-0 items-center justify-center rounded hover:bg-white/10"
-              style={{ color: 'var(--vault-text-muted)' }}
-            >
-              {isExpanded ? (
-                <ChevronDown className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5" />
-              )}
-            </button>
-          ) : (
-            <span className="w-6 shrink-0" />
-          )}
+        {room.icon}
+      </div>
 
-          <span className="shrink-0 text-base leading-none">{room.icon}</span>
-          <span className="truncate text-sm font-medium">{room.name}</span>
-
-          {room.isPinned && (
-            <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--vault-accent)' }} />
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {(count > 0 || descendantRoomCount > 0) && (
-            <span
-              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium md:group-hover:hidden"
-              style={{
-                backgroundColor: 'var(--vault-surface-elevated)',
-                color: 'var(--vault-text-muted)',
-              }}
-              title={`${count} entries${descendantRoomCount > 0 ? `, ${descendantRoomCount} sub-rooms` : ''}`}
-            >
-              {count}
-              {descendantRoomCount > 0 ? `+${descendantRoomCount}` : ''}
-            </span>
-          )}
-
-          <div
-            className="flex items-center gap-0.5 md:hidden md:group-hover:flex md:group-focus-within:flex"
-            style={{ color: 'var(--vault-text-muted)' }}
-          >
-            {room.depth < 3 && (
+      {/* Center + Right with hairline bottom divider aligned to text start */}
+      <div
+        className="flex min-w-0 flex-1 items-center justify-between gap-2 border-b py-3 pr-4"
+        style={{ borderColor: 'var(--vault-border)' }}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {hasChildren && (
               <button
                 type="button"
-                title="Add sub-room"
-                aria-label={`Add sub-room inside ${room.name}`}
+                aria-label={isExpanded ? `Collapse ${room.name}` : `Expand ${room.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onStartSubRoom(room);
+                  onToggleExpand(room.id);
                 }}
-                className="vault-interactive rounded p-1.5 hover:bg-white/10"
+                className="vault-interactive -ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded hover:bg-white/10"
+                style={{ color: 'var(--vault-text-muted)' }}
               >
-                <Plus className="h-3.5 w-3.5" />
+                {isExpanded ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
               </button>
             )}
-            <button
-              type="button"
-              title="Edit room name & icon"
-              aria-label={`Edit ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onEditRoom(room);
-              }}
-              className="vault-interactive rounded p-1.5 hover:bg-white/10"
+            <span
+              className="truncate text-[17px] font-semibold leading-snug"
+              style={{ color: 'var(--vault-text-primary)' }}
             >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title={room.isPinned ? 'Unpin room' : 'Pin room'}
-              aria-label={room.isPinned ? `Unpin ${room.name}` : `Pin ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePin(room);
-              }}
-              className="vault-interactive hidden rounded p-1.5 hover:bg-white/10 sm:inline-flex"
-            >
-              <Pin className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Move room"
-              aria-label={`Move ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMove(room);
-              }}
-              className="vault-interactive hidden rounded p-1.5 hover:bg-white/10 sm:inline-flex"
-            >
-              <FolderInput className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Archive room"
-              aria-label={`Archive ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleArchive(room);
-              }}
-              className="vault-interactive hidden rounded p-1.5 hover:bg-white/10 sm:inline-flex"
-            >
-              <Archive className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Delete room"
-              aria-label={`Delete ${room.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(room.id);
-              }}
-              className="vault-interactive hidden rounded p-1.5 hover:bg-white/10 hover:text-red-400 sm:inline-flex"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+              {room.name}
+            </span>
+          </div>
+          <p
+            className="mt-0.5 truncate text-[14px] leading-snug"
+            style={{ color: 'var(--vault-text-muted)' }}
+          >
+            {previewText || '\u00A0'}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-col items-end justify-center gap-1.5">
+          <span className="text-[13px]" style={{ color: 'var(--vault-text-muted)' }}>
+            {formatRowTime(latest?.createdAt)}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {room.isPinned && (
+              <Pin className="h-3.5 w-3.5" style={{ color: 'var(--vault-text-muted)' }} />
+            )}
+            {entryCount > 0 && (
+              <span
+                className="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--vault-accent)',
+                  color: '#000000',
+                }}
+              >
+                {entryCount}
+              </span>
+            )}
           </div>
         </div>
       </div>
-
-      {hasChildren && isExpanded && (
-        <div className="space-y-0.5">
-          {children.map((child) => (
-            <RoomRow
-              key={child.room.id}
-              node={child}
-              activeRoomId={activeRoomId}
-              expandedIds={expandedIds}
-              entryCounts={entryCounts}
-              onSelect={onSelect}
-              onToggleExpand={onToggleExpand}
-              onStartSubRoom={onStartSubRoom}
-              onEditRoom={onEditRoom}
-              onTogglePin={onTogglePin}
-              onToggleArchive={onToggleArchive}
-              onMove={onMove}
-              onDelete={onDelete}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -239,8 +237,10 @@ export function RoomSidebar({
   className?: string;
 }) {
   const rooms = useRoomsStore((s) => s.rooms);
+  const roomsById = useRoomsStore((s) => s.roomsById);
   const tree = useRoomsStore((s) => s.tree);
   const entryCounts = useRoomsStore((s) => s.entryCounts);
+  const latestEntries = useRoomsStore((s) => s.latestEntries);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
   const expandedIds = useRoomsStore((s) => s.expandedIds);
   const selectRoom = useRoomsStore((s) => s.selectRoom);
@@ -248,6 +248,10 @@ export function RoomSidebar({
   const updateRoom = useRoomsStore((s) => s.updateRoom);
   const deleteRoom = useRoomsStore((s) => s.deleteRoom);
 
+  const [filterChip, setFilterChip] = useState<RoomFilterChip>('all');
+  const [roomSearch, setRoomSearch] = useState('');
+  const [showTopMenu, setShowTopMenu] = useState(false);
+  const [actionRoom, setActionRoom] = useState<Room | null>(null);
   const [editorState, setEditorState] = useState<
     | { mode: 'create'; parentRoom: Room | null }
     | { mode: 'edit'; room: Room }
@@ -255,192 +259,328 @@ export function RoomSidebar({
   >(null);
   const [movingRoom, setMovingRoom] = useState<Room | null>(null);
   const [deletingRoom, setDeletingRoom] = useState<Room | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
-  const [roomSearch, setRoomSearch] = useState('');
-
-  const archivedRooms = rooms.filter((r) => r.isArchived);
-  const trimmedSearch = roomSearch.trim().toLowerCase();
-  const filteredRooms = trimmedSearch
-    ? rooms.filter(
-        (r) =>
-          !r.isArchived &&
-          (r.name.toLowerCase().includes(trimmedSearch) ||
-            r.description.toLowerCase().includes(trimmedSearch)),
-      )
-    : null;
 
   const handleSelectRoom = (id: string) => {
     selectRoom(id);
     onRoomSelected?.();
   };
 
+  const trimmedSearch = roomSearch.trim().toLowerCase();
+
+  // Compute flat list when searching or when a non-'all' chip is active
+  const flatFilteredRooms: Room[] | null = (() => {
+    if (trimmedSearch) {
+      return rooms.filter(
+        (r) =>
+          !r.isArchived &&
+          (r.name.toLowerCase().includes(trimmedSearch) ||
+            r.description.toLowerCase().includes(trimmedSearch)),
+      );
+    }
+    if (filterChip === 'pinned') {
+      return rooms.filter((r) => !r.isArchived && r.isPinned);
+    }
+    if (filterChip === 'subrooms') {
+      return rooms.filter((r) => !r.isArchived && r.depth > 1);
+    }
+    if (filterChip === 'archived') {
+      return rooms.filter((r) => r.isArchived);
+    }
+    return null;
+  })();
+
+  const renderTreeNodes = (nodes: RoomTreeNode[]) =>
+    nodes.map((node) => {
+      const { room, children } = node;
+      const isExpanded = expandedIds.has(room.id);
+      return (
+        <div key={room.id}>
+          <FlatRoomRow
+            node={{ ...node, children }}
+            isActive={room.id === activeRoomId}
+            isExpanded={isExpanded}
+            entryCount={entryCounts[room.id] ?? 0}
+            latest={latestEntries[room.id]}
+            onSelect={handleSelectRoom}
+            onToggleExpand={toggleExpand}
+            onOpenActions={setActionRoom}
+          />
+          {children.length > 0 && isExpanded && renderTreeNodes(children)}
+        </div>
+      );
+    });
+
+  const chips: Array<{ id: RoomFilterChip; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'pinned', label: 'Pinned' },
+    { id: 'subrooms', label: 'Sub-rooms' },
+    { id: 'archived', label: 'Archived' },
+  ];
+
   return (
     <>
       <aside
-        className={`vault-chrome flex h-full w-full shrink-0 flex-col border-r md:w-76 ${className}`}
+        className={`vault-chrome flex h-full w-full shrink-0 flex-col border-r md:w-84 ${className}`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
         }}
       >
-        <header
-          className="vault-safe-top flex min-h-14 items-center justify-between border-b px-4"
-          style={{ borderColor: 'var(--vault-border)' }}
-        >
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm font-semibold tracking-tight">Chat</h1>
+        {/* Top Action Bar */}
+        <header className="vault-safe-top flex items-center justify-between px-4 pt-2 pb-1">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowTopMenu((v) => !v)}
+              aria-label="More options"
+              className="vault-interactive flex h-9 w-9 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: 'var(--vault-surface-elevated)',
+                color: 'var(--vault-text-primary)',
+              }}
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
+
+            {showTopMenu && (
+              <div
+                className="absolute top-11 left-0 z-30 w-52 overflow-hidden rounded-2xl border shadow-2xl"
+                style={{
+                  backgroundColor: 'var(--vault-surface-elevated)',
+                  borderColor: 'var(--vault-border)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTopMenu(false);
+                    onOpenThemeCustomizer();
+                  }}
+                  className="vault-interactive flex min-h-[44px] w-full items-center gap-3 border-b px-4 text-left text-sm hover:bg-white/5"
+                  style={{ borderColor: 'var(--vault-border)' }}
+                >
+                  <Palette className="h-4 w-4" style={{ color: 'var(--vault-accent)' }} />
+                  <span>App Theme</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTopMenu(false);
+                    onOpenSettings();
+                  }}
+                  className="vault-interactive flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+                >
+                  <Settings className="h-4 w-4" style={{ color: 'var(--vault-text-muted)' }} />
+                  <span>Settings &amp; Backups</span>
+                </button>
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onOpenThemeCustomizer}
-              aria-label="App theme"
-              title="App theme"
-              className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:opacity-80"
-              style={{ color: 'var(--vault-text-muted)' }}
-            >
-              <Palette className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="Vault settings"
-              title="Vault settings & backups"
-              className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:opacity-80"
-              style={{ color: 'var(--vault-text-muted)' }}
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditorState({ mode: 'create', parentRoom: null })}
-              aria-label="New top-level room"
-              title="New top-level room"
-              className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:opacity-80"
-              style={{ color: 'var(--vault-accent)' }}
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setEditorState({ mode: 'create', parentRoom: null })}
+            aria-label="New chat room"
+            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-full text-black"
+            style={{ backgroundColor: 'var(--vault-accent)' }}
+          >
+            <Plus className="h-5 w-5 stroke-[2.5]" />
+          </button>
         </header>
 
-        <div className="border-b px-3 py-2" style={{ borderColor: 'var(--vault-border)' }}>
+        {/* Large iOS Title */}
+        <div className="px-4 pt-1 pb-2.5">
+          <h1
+            className="text-[34px] font-bold leading-tight tracking-tight"
+            style={{ color: 'var(--vault-text-primary)' }}
+          >
+            Chats
+          </h1>
+        </div>
+
+        {/* Full-Width Rounded Pill Search Bar */}
+        <div className="px-4 pb-2.5">
           <div
-            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
+            className="flex h-10 items-center gap-2 rounded-[12px] px-3"
             style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
           >
-            <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--vault-text-muted)' }} />
+            <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--vault-text-muted)' }} />
             <input
               type="search"
               value={roomSearch}
               onChange={(e) => setRoomSearch(e.target.value)}
-              placeholder="Search rooms..."
+              placeholder="Search"
               aria-label="Search chat rooms"
-              className="vault-selectable-text min-w-0 flex-1 bg-transparent text-xs outline-none"
+              className="vault-selectable-text min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--vault-text-muted)]"
               style={{ color: 'var(--vault-text-primary)' }}
             />
           </div>
         </div>
 
-        <nav className="vault-scroll-pane flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Rooms">
-          {filteredRooms ? (
-            filteredRooms.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs" style={{ color: 'var(--vault-text-muted)' }}>
-                No matching rooms
+        {/* Quick Filter Chips */}
+        <div className="vault-no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-3">
+          {chips.map((chip) => {
+            const active = filterChip === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilterChip(chip.id)}
+                className="vault-interactive shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors"
+                style={{
+                  backgroundColor: active ? '#0F3D2E' : 'var(--vault-surface-elevated)',
+                  color: active ? 'var(--vault-accent)' : 'var(--vault-text-muted)',
+                }}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Flat Full-Width Chat List */}
+        <nav className="vault-scroll-pane vault-no-scrollbar flex-1 overflow-y-auto" aria-label="Rooms">
+          {flatFilteredRooms ? (
+            flatFilteredRooms.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm" style={{ color: 'var(--vault-text-muted)' }}>
+                No chats found
               </p>
             ) : (
-              filteredRooms.map((r) => (
-                <RoomRow
-                  key={r.id}
-                  node={{ room: r, children: [], descendantRoomCount: 0 }}
-                  activeRoomId={activeRoomId}
-                  expandedIds={expandedIds}
-                  entryCounts={entryCounts}
-                  onSelect={handleSelectRoom}
-                  onToggleExpand={toggleExpand}
-                  onStartSubRoom={(parentRoom) => setEditorState({ mode: 'create', parentRoom })}
-                  onEditRoom={(room) => setEditorState({ mode: 'edit', room })}
-                  onTogglePin={(room) => void updateRoom(room.id, { isPinned: !room.isPinned })}
-                  onToggleArchive={(room) =>
-                    void updateRoom(room.id, { isArchived: !room.isArchived })
-                  }
-                  onMove={(room) => setMovingRoom(room)}
-                  onDelete={(id) => {
-                    const target = rooms.find((room) => room.id === id);
-                    if (target) setDeletingRoom(target);
-                  }}
-                />
-              ))
+              flatFilteredRooms.map((r) => {
+                const parent = r.parentId ? roomsById.get(r.parentId) : undefined;
+                return (
+                  <FlatRoomRow
+                    key={r.id}
+                    node={{ room: r, children: [], descendantRoomCount: 0 }}
+                    isActive={r.id === activeRoomId}
+                    isExpanded={false}
+                    entryCount={entryCounts[r.id] ?? 0}
+                    latest={latestEntries[r.id]}
+                    parentPathLabel={parent ? `${parent.name} › ${r.name}` : undefined}
+                    onSelect={handleSelectRoom}
+                    onToggleExpand={toggleExpand}
+                    onOpenActions={setActionRoom}
+                  />
+                );
+              })
             )
           ) : (
-            tree.map((node) => (
-              <RoomRow
-                key={node.room.id}
-                node={node}
-                activeRoomId={activeRoomId}
-                expandedIds={expandedIds}
-                entryCounts={entryCounts}
-                onSelect={handleSelectRoom}
-                onToggleExpand={toggleExpand}
-                onStartSubRoom={(parentRoom) => setEditorState({ mode: 'create', parentRoom })}
-                onEditRoom={(room) => setEditorState({ mode: 'edit', room })}
-                onTogglePin={(r) => void updateRoom(r.id, { isPinned: !r.isPinned })}
-                onToggleArchive={(r) => void updateRoom(r.id, { isArchived: !r.isArchived })}
-                onMove={(r) => setMovingRoom(r)}
-                onDelete={(id) => {
-                  const target = rooms.find((r) => r.id === id);
-                  if (target) setDeletingRoom(target);
-                }}
-              />
-            ))
-          )}
-
-          {archivedRooms.length > 0 && (
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={() => setShowArchived((v) => !v)}
-                className="vault-interactive flex w-full items-center gap-1.5 px-2 py-1.5 text-xs font-medium"
-                style={{ color: 'var(--vault-text-muted)' }}
-              >
-                {showArchived ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
-                <span>Archived ({archivedRooms.length})</span>
-              </button>
-              {showArchived && (
-                <div className="mt-1 space-y-1">
-                  {archivedRooms.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex min-h-[40px] items-center justify-between rounded-lg px-3 py-1 text-sm opacity-75"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleSelectRoom(r.id)}
-                        className="vault-interactive flex min-w-0 flex-1 items-center gap-2 text-left"
-                      >
-                        <span>{r.icon}</span>
-                        <span className="truncate">{r.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void updateRoom(r.id, { isArchived: false })}
-                        className="vault-interactive text-xs hover:underline"
-                        style={{ color: 'var(--vault-accent)' }}
-                      >
-                        Restore
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            renderTreeNodes(tree)
           )}
         </nav>
       </aside>
+
+      {/* iOS-Style Room Action Sheet (Long-press / Right-click) */}
+      {actionRoom && (
+        <div
+          className="vault-chrome fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 md:items-center"
+          onClick={() => setActionRoom(null)}
+        >
+          <div
+            className="w-full max-w-sm overflow-hidden rounded-2xl border shadow-2xl"
+            style={{
+              backgroundColor: 'var(--vault-surface-elevated)',
+              borderColor: 'var(--vault-border)',
+              color: 'var(--vault-text-primary)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between border-b px-4 py-3"
+              style={{ borderColor: 'var(--vault-border)' }}
+            >
+              <span className="truncate text-sm font-semibold">
+                {actionRoom.icon} {actionRoom.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionRoom(null)}
+                aria-label="Close actions"
+                className="vault-interactive rounded-lg p-1 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--vault-border)' }}>
+              {actionRoom.depth < 3 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = actionRoom;
+                    setActionRoom(null);
+                    setEditorState({ mode: 'create', parentRoom: target });
+                  }}
+                  className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+                >
+                  <FolderPlus className="h-4 w-4" style={{ color: 'var(--vault-accent)' }} />
+                  <span>New Sub-room</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionRoom;
+                  setActionRoom(null);
+                  setEditorState({ mode: 'edit', room: target });
+                }}
+                className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+              >
+                <Pencil className="h-4 w-4" />
+                <span>Edit Name &amp; Icon</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionRoom;
+                  setActionRoom(null);
+                  void updateRoom(target.id, { isPinned: !target.isPinned });
+                }}
+                className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+              >
+                <Pin className="h-4 w-4" />
+                <span>{actionRoom.isPinned ? 'Unpin Chat' : 'Pin Chat'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionRoom;
+                  setActionRoom(null);
+                  setMovingRoom(target);
+                }}
+                className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+              >
+                <FolderInput className="h-4 w-4" />
+                <span>Move Chat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionRoom;
+                  setActionRoom(null);
+                  void updateRoom(target.id, { isArchived: !target.isArchived });
+                }}
+                className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
+              >
+                <Archive className="h-4 w-4" />
+                <span>{actionRoom.isArchived ? 'Unarchive Chat' : 'Archive Chat'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionRoom;
+                  setActionRoom(null);
+                  setDeletingRoom(target);
+                }}
+                className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm text-red-400 hover:bg-white/5"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Chat</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editorState && (
         <RoomEditorModal

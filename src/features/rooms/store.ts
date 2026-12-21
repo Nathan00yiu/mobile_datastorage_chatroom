@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getRepositories } from '@/data/repositories/container';
+import type { RoomLatestPreview } from '@/data/repositories/types';
 import type { CreateRoomInput, Room, UpdateRoomInput } from '@/domain/models/room';
 import { isDescendantPath } from '@/domain/tree/materializedPath';
 import { buildRoomTree, type RoomTreeNode } from '@/domain/tree/roomTree';
@@ -9,6 +10,7 @@ interface RoomsState {
   roomsById: Map<string, Room>;
   tree: RoomTreeNode[];
   entryCounts: Record<string, number>;
+  latestEntries: Record<string, RoomLatestPreview>;
   activeRoomId: string | null;
   includeDescendants: boolean;
   expandedIds: Set<string>;
@@ -39,6 +41,7 @@ export const useRoomsStore = create<RoomsState>((set, get) => ({
   roomsById: new Map(),
   tree: [],
   entryCounts: {},
+  latestEntries: {},
   activeRoomId: null,
   includeDescendants: false,
   expandedIds: new Set(),
@@ -62,7 +65,10 @@ export const useRoomsStore = create<RoomsState>((set, get) => ({
         rooms = [inbox];
       }
 
-      const entryCounts = await entryRepo.getCountsByRoom();
+      const [entryCounts, latestEntries] = await Promise.all([
+        entryRepo.getCountsByRoom(),
+        entryRepo.getLatestByRoom(),
+      ]);
       const currentActive = get().activeRoomId;
       const nextActive =
         currentActive && rooms.some((r) => r.id === currentActive)
@@ -72,6 +78,7 @@ export const useRoomsStore = create<RoomsState>((set, get) => ({
       set({
         ...deriveTreeState(rooms),
         entryCounts,
+        latestEntries,
         activeRoomId: nextActive,
         isLoading: false,
       });
@@ -84,8 +91,12 @@ export const useRoomsStore = create<RoomsState>((set, get) => ({
   },
 
   refreshEntryCounts: async () => {
-    const entryCounts = await getRepositories().entries.getCountsByRoom();
-    set({ entryCounts });
+    const entryRepo = getRepositories().entries;
+    const [entryCounts, latestEntries] = await Promise.all([
+      entryRepo.getCountsByRoom(),
+      entryRepo.getLatestByRoom(),
+    ]);
+    set({ entryCounts, latestEntries });
   },
 
   adjustEntryCount: (roomId, delta) => {

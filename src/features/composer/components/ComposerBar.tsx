@@ -299,8 +299,8 @@ export function ComposerBar({
           onKeyDown={handleKeyDown}
           placeholder=""
           aria-label="Message input"
-          className={`vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none ${
-            mode === 'code' ? 'font-mono text-xs' : ''
+          className={`vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-base outline-none ${
+            mode === 'code' ? 'font-mono' : ''
           }`}
           style={{
             backgroundColor: 'var(--vault-surface-elevated)',

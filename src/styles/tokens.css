@@ -1,15 +1,15 @@
 :root {
-  --vault-bg: #0b141a;
-  --vault-wallpaper-tint: #0d1921;
-  --vault-sidebar-bg: #111b21;
-  --vault-surface-elevated: #202c33;
-  --vault-bubble-out: #005c4b;
-  --vault-bubble-card: #202c33;
-  --vault-accent: #00a884;
-  --vault-accent-hover: #06cf9c;
-  --vault-text-primary: #e9edef;
-  --vault-text-muted: #8696a0;
-  --vault-border: rgba(134, 150, 160, 0.18);
+  --vault-bg: #000000;
+  --vault-wallpaper-tint: #0b0b0c;
+  --vault-sidebar-bg: #000000;
+  --vault-surface-elevated: #1c1c1e;
+  --vault-bubble-out: #0f3d2e;
+  --vault-bubble-card: #1c1c1e;
+  --vault-accent: #21c063;
+  --vault-accent-hover: #28d16e;
+  --vault-text-primary: #ffffff;
+  --vault-text-muted: #8e8e93;
+  --vault-border: rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
