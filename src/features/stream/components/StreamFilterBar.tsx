@@ -3,11 +3,8 @@ import type { StreamFilter } from '@/data/repositories/types';
 const FILTERS: Array<{ id: StreamFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'code', label: 'Code' },
-  { id: 'links', label: 'Links' },
   { id: 'media', label: 'Media' },
-  { id: 'checklist', label: 'Checklists' },
   { id: 'starred', label: 'Starred' },
-  { id: 'pinned', label: 'Pinned' },
 ];
 
 export function StreamFilterBar({
@@ -19,7 +16,7 @@ export function StreamFilterBar({
 }) {
   return (
     <div
-      className="vault-chrome flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2"
+      className="vault-chrome vault-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2"
       style={{
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',

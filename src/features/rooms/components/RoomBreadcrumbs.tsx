@@ -31,7 +31,7 @@ export function RoomBreadcrumbs({
         borderColor: 'var(--vault-border)',
       }}
     >
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div className="vault-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
         <button
           type="button"
           onClick={onBackMobile}

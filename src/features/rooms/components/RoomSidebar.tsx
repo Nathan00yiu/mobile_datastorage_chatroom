@@ -288,7 +288,6 @@ export function RoomSidebar({
           style={{ borderColor: 'var(--vault-border)' }}
         >
           <div className="flex items-center gap-2">
-            <span className="text-lg">🔐</span>
             <h1 className="text-sm font-semibold tracking-tight">Chat</h1>
           </div>
           <div className="flex items-center gap-1">
