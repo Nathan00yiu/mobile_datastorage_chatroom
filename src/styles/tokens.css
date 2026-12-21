@@ -1,0 +1,24 @@
+:root {
+  --vault-bg: #0b141a;
+  --vault-wallpaper-tint: #0d1921;
+  --vault-sidebar-bg: #111b21;
+  --vault-surface-elevated: #202c33;
+  --vault-bubble-out: #005c4b;
+  --vault-bubble-card: #202c33;
+  --vault-accent: #00a884;
+  --vault-accent-hover: #06cf9c;
+  --vault-text-primary: #e9edef;
+  --vault-text-muted: #8696a0;
+  --vault-border: rgba(134, 150, 160, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
