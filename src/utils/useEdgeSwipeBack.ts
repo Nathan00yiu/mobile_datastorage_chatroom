@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, type PointerEvent, type RefObject } from 'react';
 
 interface EdgeSwipeBackOptions {
   enabled: boolean;
@@ -29,26 +29,76 @@ export function useEdgeSwipeBack({
     locked: 'horizontal' | 'vertical' | null;
     lastDx: number;
   } | null>(null);
+  const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetStyles = (animate: boolean) => {
     const el = targetRef.current;
     const bg = backdropRef?.current;
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
     if (el) {
-      el.style.transition = animate ? 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)' : '';
-      el.style.transform = 'translate3d(0, 0, 0)';
+      if (animate) {
+        el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        el.style.transform = 'translate3d(0, 0, 0)';
+      } else {
+        el.style.removeProperty('transition');
+        el.style.removeProperty('transform');
+      }
     }
     if (bg) {
-      bg.style.transition = animate ? 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease' : '';
-      bg.style.transform = '';
-      bg.style.opacity = '';
+      if (animate) {
+        bg.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease';
+        bg.style.transform = '';
+        bg.style.opacity = '';
+      } else {
+        bg.style.removeProperty('transition');
+        bg.style.removeProperty('transform');
+        bg.style.removeProperty('opacity');
+      }
+    }
+    if (animate) {
+      finishTimerRef.current = setTimeout(() => {
+        resetStyles(false);
+      }, 240);
     }
   };
+
+  useEffect(
+    () => () => {
+      if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+      targetRef.current?.style.removeProperty('transition');
+      targetRef.current?.style.removeProperty('transform');
+      backdropRef?.current?.style.removeProperty('transition');
+      backdropRef?.current?.style.removeProperty('transform');
+      backdropRef?.current?.style.removeProperty('opacity');
+    },
+    [backdropRef, targetRef],
+  );
+
+  useEffect(() => {
+    if (enabled) return;
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
+    targetRef.current?.style.removeProperty('transition');
+    targetRef.current?.style.removeProperty('transform');
+    backdropRef?.current?.style.removeProperty('transition');
+    backdropRef?.current?.style.removeProperty('transform');
+    backdropRef?.current?.style.removeProperty('opacity');
+  }, [backdropRef, enabled, targetRef]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (!enabled) return;
     if (e.pointerType === 'mouse') return;
     if (e.clientX > edgeThresholdPx) return;
     if (window.matchMedia('(min-width: 768px)').matches) return;
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
 
     stateRef.current = {
       pointerId: e.pointerId,
@@ -110,7 +160,7 @@ export function useEdgeSwipeBack({
     }
   };
 
-  const finishDrag = (e: PointerEvent<HTMLElement>, cancelled: boolean) => {
+  const finishDrag = (e: PointerEvent<HTMLElement>) => {
     const st = stateRef.current;
     if (!st || st.pointerId !== e.pointerId) return;
     stateRef.current = null;
@@ -126,7 +176,7 @@ export function useEdgeSwipeBack({
     const velocityX = Math.max(st.velocityX, releaseVelocity);
     const width = window.innerWidth || 375;
 
-    if (!cancelled && (dx > width * 0.35 || velocityX > 0.5)) {
+    if (dx > width * 0.35 || velocityX > 0.5) {
       const el = targetRef.current;
       const bg = backdropRef?.current;
       if (el) {
@@ -138,10 +188,10 @@ export function useEdgeSwipeBack({
         bg.style.transform = 'translate3d(0, 0, 0)';
         bg.style.opacity = '1';
       }
-      setTimeout(() => {
-        resetStyles(false);
+      finishTimerRef.current = setTimeout(() => {
+        finishTimerRef.current = null;
         onSwipeBack();
-      }, 190);
+      }, 210);
     } else {
       resetStyles(true);
     }
@@ -150,7 +200,7 @@ export function useEdgeSwipeBack({
   return {
     onPointerDown,
     onPointerMove,
-    onPointerUp: (e: PointerEvent<HTMLElement>) => finishDrag(e, false),
-    onPointerCancel: (e: PointerEvent<HTMLElement>) => finishDrag(e, true),
+    onPointerUp: finishDrag,
+    onPointerCancel: finishDrag,
   };
 }
