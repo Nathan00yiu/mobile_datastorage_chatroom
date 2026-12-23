@@ -42,6 +42,7 @@ interface FlatRoomRowProps {
   entryCount: number;
   latest?: RoomLatestPreview;
   parentPathLabel?: string;
+  flat?: boolean;
   onSelect: (id: string) => void;
   onToggleExpand: (id: string) => void;
   onOpenActions: (room: Room) => void;
@@ -54,6 +55,7 @@ function FlatRoomRow({
   entryCount,
   latest,
   parentPathLabel,
+  flat = false,
   onSelect,
   onToggleExpand,
   onOpenActions,
@@ -72,6 +74,8 @@ function FlatRoomRow({
       longPressTimerRef.current = null;
     }
   };
+
+  useEffect(() => () => clearLongPress(), []);
 
   const isNestedButton = (e: PointerEvent<HTMLElement>) => {
     if (!(e.target instanceof Element)) return false;
@@ -148,7 +152,7 @@ function FlatRoomRow({
       className="vault-interactive flex min-h-[72px] w-full cursor-pointer items-center gap-3 pl-4 transition-colors active:bg-white/5"
       style={{
         backgroundColor: isActive ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
-        paddingLeft: `${16 + (room.depth - 1) * 14}px`,
+        paddingLeft: flat ? '16px' : `${16 + (room.depth - 1) * 14}px`,
       }}
     >
       {/* Left: 48px circular avatar */}
@@ -243,6 +247,9 @@ export function RoomSidebar({
   const latestEntries = useRoomsStore((s) => s.latestEntries);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
   const expandedIds = useRoomsStore((s) => s.expandedIds);
+  const isLoading = useRoomsStore((s) => s.isLoading);
+  const roomsError = useRoomsStore((s) => s.error);
+  const loadRooms = useRoomsStore((s) => s.loadRooms);
   const selectRoom = useRoomsStore((s) => s.selectRoom);
   const toggleExpand = useRoomsStore((s) => s.toggleExpand);
   const updateRoom = useRoomsStore((s) => s.updateRoom);
@@ -251,6 +258,7 @@ export function RoomSidebar({
   const [filterChip, setFilterChip] = useState<RoomFilterChip>('all');
   const [roomSearch, setRoomSearch] = useState('');
   const [showTopMenu, setShowTopMenu] = useState(false);
+  const topMenuRef = useRef<HTMLDivElement>(null);
   const [actionRoom, setActionRoom] = useState<Room | null>(null);
   const [isActionClosing, setIsActionClosing] = useState(false);
   const actionCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -270,6 +278,34 @@ export function RoomSidebar({
   useEffect(() => () => {
     if (actionCloseTimerRef.current) clearTimeout(actionCloseTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!showTopMenu) return;
+    const handlePointerDown = (event: globalThis.PointerEvent) => {
+      if (topMenuRef.current && !topMenuRef.current.contains(event.target as Node)) {
+        setShowTopMenu(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowTopMenu(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showTopMenu]);
+
+  useEffect(() => {
+    if (!actionRoom) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeActionSheet();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionRoom]);
 
   const closeActionSheet = (afterClose?: () => void) => {
     if (isActionClosing) return;
@@ -349,11 +385,13 @@ export function RoomSidebar({
           className="vault-safe-top flex items-center justify-between px-4 pt-2 pb-1"
           style={{ backgroundColor: 'var(--vault-bg)' }}
         >
-          <div className="relative">
+          <div ref={topMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setShowTopMenu((v) => !v)}
               aria-label="More options"
+              aria-expanded={showTopMenu}
+              aria-haspopup="menu"
               className="vault-interactive flex h-11 w-11 items-center justify-center rounded-full"
               style={{
                 backgroundColor: 'var(--vault-surface-elevated)',
@@ -365,7 +403,9 @@ export function RoomSidebar({
 
             {showTopMenu && (
               <div
-                className="absolute top-11 left-0 z-30 w-52 overflow-hidden rounded-2xl border shadow-2xl"
+                role="menu"
+                aria-label="Vault options"
+                className="vault-modal-panel absolute top-12 left-0 z-30 w-52 overflow-hidden rounded-2xl border"
                 style={{
                   backgroundColor: 'var(--vault-surface-elevated)',
                   borderColor: 'var(--vault-border)',
@@ -459,13 +499,78 @@ export function RoomSidebar({
           })}
         </div>
 
+        {/* Inline error notice */}
+        {roomsError && (
+          <div
+            role="alert"
+            className="mx-4 mb-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: 'var(--vault-danger-soft)',
+              borderColor: 'var(--vault-danger)',
+              color: 'var(--vault-text-primary)',
+            }}
+          >
+            <span className="min-w-0 flex-1 truncate">{roomsError}</span>
+            <button
+              type="button"
+              onClick={() => void loadRooms()}
+              className="vault-interactive shrink-0 rounded-md px-2 py-1 font-semibold underline"
+              style={{ color: 'var(--vault-danger)' }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Flat Full-Width Chat List */}
         <nav className="vault-scroll-pane vault-no-scrollbar flex-1 overflow-y-auto" aria-label="Rooms">
-          {flatFilteredRooms ? (
+          {isLoading && rooms.length === 0 ? (
+            <div role="status" aria-label="Loading rooms" className="space-y-1 px-4 py-2">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="flex min-h-[72px] animate-pulse items-center gap-3">
+                  <div
+                    className="h-12 w-12 shrink-0 rounded-full"
+                    style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
+                  />
+                  <div className="flex-1 space-y-2">
+                    <div
+                      className="h-4 w-32 rounded-md"
+                      style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
+                    />
+                    <div
+                      className="h-3 w-48 rounded-md opacity-70"
+                      style={{ backgroundColor: 'var(--vault-surface-elevated)' }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : flatFilteredRooms ? (
             flatFilteredRooms.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm" style={{ color: 'var(--vault-text-muted)' }}>
-                No chats found
-              </p>
+              <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+                <p className="text-sm font-medium" style={{ color: 'var(--vault-text-primary)' }}>
+                  No chats found
+                </p>
+                <p className="mt-1 text-xs" style={{ color: 'var(--vault-text-muted)' }}>
+                  {trimmedSearch
+                    ? `No rooms match "${roomSearch.trim()}".`
+                    : `You have no ${filterChip} rooms yet.`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoomSearch('');
+                    setFilterChip('all');
+                  }}
+                  className="vault-interactive mt-3 min-h-11 rounded-xl border px-4 text-xs font-medium hover:bg-white/5"
+                  style={{
+                    borderColor: 'var(--vault-border)',
+                    color: 'var(--vault-accent)',
+                  }}
+                >
+                  {trimmedSearch ? 'Clear search' : 'Show all chats'}
+                </button>
+              </div>
             ) : (
               flatFilteredRooms.map((r) => {
                 const parent = r.parentId ? roomsById.get(r.parentId) : undefined;
@@ -478,6 +583,7 @@ export function RoomSidebar({
                     entryCount={entryCounts[r.id] ?? 0}
                     latest={latestEntries[r.id]}
                     parentPathLabel={parent ? `${parent.name} › ${r.name}` : undefined}
+                    flat
                     onSelect={handleSelectRoom}
                     onToggleExpand={toggleExpand}
                     onOpenActions={setActionRoom}
@@ -485,6 +591,24 @@ export function RoomSidebar({
                 );
               })
             )
+          ) : tree.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+              <p className="text-sm font-semibold" style={{ color: 'var(--vault-text-primary)' }}>
+                No active rooms yet
+              </p>
+              <p className="mt-1 text-xs" style={{ color: 'var(--vault-text-muted)' }}>
+                Create a chat room to start organizing notes, links, and files.
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditorState({ mode: 'create', parentRoom: null })}
+                className="vault-interactive mt-4 flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white"
+                style={{ backgroundColor: 'var(--vault-accent)' }}
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create First Room</span>
+              </button>
+            </div>
           ) : (
             renderTreeNodes(tree)
           )}
@@ -494,24 +618,27 @@ export function RoomSidebar({
       {/* iOS-Style Room Action Sheet (Long-press / Right-click) */}
       {actionRoom && (
         <div
-          className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 md:items-center ${
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Actions for ${actionRoom.name}`}
+          className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-end justify-center p-3 md:items-center ${
             isActionClosing ? 'vault-modal-backdrop-exit' : ''
           }`}
           onClick={() => closeActionSheet()}
         >
           <div
-            className={`vault-modal-panel w-full max-w-sm overflow-hidden rounded-2xl border shadow-2xl ${
+            className={`vault-modal-panel w-full max-w-sm overflow-hidden rounded-2xl border ${
               isActionClosing ? 'vault-modal-panel-exit' : ''
             }`}
             style={{
-              backgroundColor: 'var(--vault-surface-elevated)',
+              backgroundColor: 'var(--vault-sidebar-bg)',
               borderColor: 'var(--vault-border)',
               color: 'var(--vault-text-primary)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className="flex items-center justify-between border-b px-4 py-3"
+              className="flex items-center justify-between border-b px-4 py-2"
               style={{ borderColor: 'var(--vault-border)' }}
             >
               <span className="truncate text-sm font-semibold">
@@ -521,7 +648,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => closeActionSheet()}
                 aria-label="Close actions"
-                className="vault-interactive rounded-lg p-1 hover:bg-white/10"
+                className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>

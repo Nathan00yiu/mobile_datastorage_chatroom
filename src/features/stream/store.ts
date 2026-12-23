@@ -235,6 +235,14 @@ export const useStreamStore = create<StreamState>((set, get) => ({
 
     try {
       const saved = await getRepositories().entries.update(id, patch);
+      useSearchStore.getState().upsertRecord({
+        id: saved.id,
+        roomId: saved.roomId,
+        type: saved.type,
+        content: saved.content,
+        tags: saved.tags,
+        createdAt: saved.createdAt,
+      });
       set({
         entries: get().entries.map((e) =>
           e.id === id ? { ...saved, optimisticStatus: 'saved' } : e,

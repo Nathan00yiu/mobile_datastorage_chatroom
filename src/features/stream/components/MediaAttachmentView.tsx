@@ -1,35 +1,87 @@
-import { Download, FileText } from 'lucide-react';
+import { AlertCircle, Download, FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getRepositories } from '@/data/repositories/container';
 import type { AttachmentMeta } from '@/domain/models/attachment';
 import { blobUrlRegistry } from '@/utils/blobUrlRegistry';
 import { formatBytes } from '@/utils/formatters';
 
+type LoadStatus = 'loading' | 'loaded' | 'missing' | 'error';
+
 export function MediaAttachmentView({ attachmentId }: { attachmentId: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<AttachmentMeta | null>(null);
+  const [status, setStatus] = useState<LoadStatus>('loading');
 
   useEffect(() => {
     let active = true;
+    let acquiredRef = false;
+    setStatus('loading');
+
     void getRepositories()
       .blobs.getBlob(attachmentId)
       .then((stored) => {
-        if (active && stored) setMeta(stored.meta);
+        if (!active) return;
+        if (!stored) {
+          setMeta(null);
+          setStatus('missing');
+          return;
+        }
+        setMeta(stored.meta);
+        setStatus('loaded');
+      })
+      .catch(() => {
+        if (active) setStatus('error');
       });
 
-    void blobUrlRegistry.acquire(attachmentId).then((acquired) => {
-      if (active) setUrl(acquired);
-    });
+    void blobUrlRegistry
+      .acquire(attachmentId)
+      .then((acquired) => {
+        if (!active) {
+          if (acquired) blobUrlRegistry.release(attachmentId);
+          return;
+        }
+        if (acquired) acquiredRef = true;
+        setUrl(acquired);
+      })
+      .catch(() => {
+        if (active) setStatus('error');
+      });
 
     return () => {
       active = false;
-      blobUrlRegistry.release(attachmentId);
+      if (acquiredRef) {
+        blobUrlRegistry.release(attachmentId);
+      }
     };
   }, [attachmentId]);
 
-  if (!meta) {
+  if (status === 'loading') {
     return (
-      <div className="h-24 w-48 animate-pulse rounded-lg bg-black/20" />
+      <div
+        role="status"
+        aria-label="Loading attachment"
+        className="flex h-24 w-48 animate-pulse items-center justify-center rounded-xl border bg-black/20"
+        style={{ borderColor: 'var(--vault-border)' }}
+      >
+        <FileText className="h-5 w-5 opacity-40" />
+      </div>
+    );
+  }
+
+  if (status === 'missing' || status === 'error' || !meta) {
+    return (
+      <div
+        className="flex items-center gap-2 rounded-xl border bg-black/20 px-3 py-2.5 text-xs"
+        style={{
+          borderColor: 'var(--vault-border)',
+          color: 'var(--vault-text-muted)',
+        }}
+      >
+        <AlertCircle className="h-4 w-4 shrink-0" />
+        <span>
+          {status === 'error' ? 'Could not load attachment' : 'Attachment unavailable on this device'}
+        </span>
+      </div>
     );
   }
 
@@ -42,7 +94,7 @@ export function MediaAttachmentView({ attachmentId }: { attachmentId: string }) 
       <a
         href={url}
         download={meta.filename}
-        className="block overflow-hidden rounded-lg bg-black/20"
+        className="block overflow-hidden rounded-xl bg-black/20"
         style={{ aspectRatio, maxWidth: '320px' }}
       >
         <img
@@ -59,7 +111,7 @@ export function MediaAttachmentView({ attachmentId }: { attachmentId: string }) 
     <a
       href={url ?? '#'}
       download={meta.filename}
-      className="vault-interactive flex items-center gap-2.5 rounded-lg bg-black/20 px-3 py-2 text-xs hover:bg-black/30"
+      className="vault-interactive flex min-h-11 items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2 text-xs hover:bg-black/30"
     >
       <FileText className="h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">

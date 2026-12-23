@@ -43,11 +43,16 @@ export function StreamFilterBar({
         </button>
       )}
       <div className="vault-filter-group flex shrink-0 gap-1.5">
-        <span
-          className="vault-filter-highlight"
-          aria-hidden="true"
-          style={{ transform: `translate3d(${FILTERS.findIndex((item) => item.id === activeFilter) * 78}px, 0, 0)` }}
-        />
+        {(() => {
+          const activeIndex = FILTERS.findIndex((item) => item.id === activeFilter);
+          return activeIndex >= 0 ? (
+            <span
+              className="vault-filter-highlight"
+              aria-hidden="true"
+              style={{ transform: `translate3d(${activeIndex * 78}px, 0, 0)` }}
+            />
+          ) : null;
+        })()}
         {FILTERS.map((f) => {
           const active = activeFilter === f.id;
           return (

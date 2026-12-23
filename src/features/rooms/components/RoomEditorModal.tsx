@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Room } from '@/domain/models/room';
 import { useRoomsStore } from '@/features/rooms/store';
 import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
@@ -42,9 +42,26 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
     mode === 'edit' && room ? room.description : '',
   );
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (createdTimerRef.current) clearTimeout(createdTimerRef.current);
+    };
+  }, [dismiss]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const trimmedName = name.trim();
     const trimmedIcon = icon.trim() || '💬';
     if (!trimmedName) {
@@ -52,6 +69,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
       return;
     }
 
+    setIsSubmitting(true);
     try {
       if (mode === 'edit' && room) {
         await updateRoom(room.id, {
@@ -68,21 +86,27 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
         });
       }
       dismiss();
-      if (mode === 'create' && onCreated) setTimeout(onCreated, 200);
+      if (mode === 'create' && onCreated) {
+        createdTimerRef.current = setTimeout(onCreated, 200);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save room');
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div
-      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="room-editor-title"
+      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isDismissing ? 'vault-modal-backdrop-exit' : ''
       }`}
       onClick={dismiss}
     >
       <div
-        className={`vault-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+        className={`vault-modal-panel vault-scroll-pane max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border p-5 ${
           isDismissing ? 'vault-modal-panel-exit' : ''
         }`}
         style={{
@@ -92,9 +116,9 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 id="room-editor-title" className="text-base font-semibold">
               {mode === 'edit'
                 ? 'Edit Chat Room'
                 : parentRoom
@@ -102,7 +126,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
                   : 'New Chat Room'}
             </h2>
             {mode === 'create' && parentRoom && (
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--vault-text-muted)' }}>
+              <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--vault-text-muted)' }}>
                 Inside {parentRoom.icon} {parentRoom.name} (Level {parentRoom.depth + 1}/3)
               </p>
             )}
@@ -111,7 +135,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
             type="button"
             onClick={dismiss}
             aria-label="Close room editor"
-            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:opacity-80"
+            className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -204,23 +228,35 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
             />
           </div>
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl px-3 py-2 text-xs"
+              style={{
+                backgroundColor: 'var(--vault-danger-soft)',
+                color: 'var(--vault-danger)',
+              }}
+            >
+              {error}
+            </p>
+          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={dismiss}
-              className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium"
+              className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium hover:bg-white/5"
               style={{ color: 'var(--vault-text-muted)' }}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white"
+              disabled={isSubmitting}
+              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
               style={{ backgroundColor: 'var(--vault-accent)' }}
             >
-              {mode === 'edit' ? 'Save Changes' : 'Create Room'}
+              {isSubmitting ? 'Saving...' : mode === 'edit' ? 'Save Changes' : 'Create Room'}
             </button>
           </div>
         </form>

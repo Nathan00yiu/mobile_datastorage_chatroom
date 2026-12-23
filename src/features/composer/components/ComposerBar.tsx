@@ -2,7 +2,6 @@ import { Code2, FileText, ImagePlus, Paperclip, SendHorizontal, X } from 'lucide
 import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -17,13 +16,19 @@ import { generateId } from '@/utils/id';
 
 function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => void }) {
   const isImage = file.type.startsWith('image/');
-  const previewUrl = useMemo(() => (isImage ? URL.createObjectURL(file) : null), [file, isImage]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isImage) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      URL.revokeObjectURL(url);
     };
-  }, [previewUrl]);
+  }, [file, isImage]);
 
   if (isImage && previewUrl) {
     return (
@@ -33,9 +38,9 @@ function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => voi
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${file.name}`}
-          className="vault-interactive absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+          className="vault-interactive absolute top-0.5 right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-black"
         >
-          <X className="h-3 w-3" />
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
     );
@@ -43,7 +48,7 @@ function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => voi
 
   return (
     <div
-      className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs"
+      className="flex min-h-11 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs"
       style={{
         borderColor: 'var(--vault-border)',
         backgroundColor: 'var(--vault-surface-elevated)',
@@ -60,7 +65,7 @@ function StagedFilePreview({ file, onRemove }: { file: File; onRemove: () => voi
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${file.name}`}
-        className="vault-interactive rounded p-0.5 hover:bg-white/10"
+        className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -84,6 +89,7 @@ export function ComposerBar({
   const [mode, setMode] = useState<'text' | 'code'>('text');
   const [codeLang, setCodeLang] = useState('typescript');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -109,17 +115,22 @@ export function ComposerBar({
 
     if (stagedFiles.length > 0) {
       const filesToUpload = stagedFiles;
-      setStagedFiles([]);
-      setText('');
-      const blobsRepo = getRepositories().blobs;
-      const metas = await Promise.all(filesToUpload.map((f) => blobsRepo.saveFile(f)));
-      const ids = metas.map((m) => m.id);
-      await sendEntry({
-        roomId,
-        type: 'media',
-        content: trimmed || metas.map((m) => m.filename).join(', '),
-        attachmentIds: ids,
-      });
+      setUploadError(null);
+      try {
+        const blobsRepo = getRepositories().blobs;
+        const metas = await Promise.all(filesToUpload.map((f) => blobsRepo.saveFile(f)));
+        const ids = metas.map((m) => m.id);
+        setStagedFiles([]);
+        setText('');
+        await sendEntry({
+          roomId,
+          type: 'media',
+          content: trimmed || metas.map((m) => m.filename).join(', '),
+          attachmentIds: ids,
+        });
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : 'Failed to attach files.');
+      }
       return;
     }
 
@@ -208,6 +219,28 @@ export function ComposerBar({
           : 'max(8px, env(safe-area-inset-bottom, 0px))',
       }}
     >
+      {uploadError && (
+        <div
+          role="alert"
+          className="mb-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs"
+          style={{
+            backgroundColor: 'var(--vault-danger-soft)',
+            borderColor: 'var(--vault-danger)',
+            color: 'var(--vault-text-primary)',
+          }}
+        >
+          <span>{uploadError}</span>
+          <button
+            type="button"
+            onClick={() => setUploadError(null)}
+            aria-label="Dismiss upload error"
+            className="vault-interactive flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {stagedFiles.length > 0 && (
         <div className="mb-2.5 flex flex-wrap items-center gap-2">
           {stagedFiles.map((file, idx) => (

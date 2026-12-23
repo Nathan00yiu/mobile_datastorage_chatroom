@@ -37,23 +37,41 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
   const [quota, setQuota] = useState<{ usage: number; quota: number; persisted: boolean } | null>(
     null,
   );
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [clientIdInput, setClientIdInput] = useState(googleClientId);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismiss]);
+
+  useEffect(() => {
     let active = true;
     void (async () => {
-      if (navigator.storage?.estimate) {
-        const est = await navigator.storage.estimate();
-        const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
-        if (active) {
-          setQuota({
-            usage: est.usage ?? 0,
-            quota: est.quota ?? 0,
-            persisted,
-          });
+      try {
+        if (navigator.storage?.estimate) {
+          const est = await navigator.storage.estimate();
+          const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+          if (active) {
+            setQuota({
+              usage: est.usage ?? 0,
+              quota: est.quota ?? 0,
+              persisted,
+            });
+          }
         }
+      } catch {
+        // Ignore storage estimate unavailability
       }
     })();
     return () => {
@@ -63,21 +81,42 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
 
   const handleRequestPersist = async () => {
     if (!navigator.storage?.persist) return;
-    const granted = await navigator.storage.persist();
-    setQuota((q) => (q ? { ...q, persisted: granted } : q));
-    setStatusMsg(granted ? 'Persistent storage granted.' : 'Browser declined persistent storage.');
+    try {
+      const granted = await navigator.storage.persist();
+      setQuota((q) => (q ? { ...q, persisted: granted } : q));
+      setStatusNotice({
+        tone: granted ? 'success' : 'error',
+        text: granted ? 'Persistent storage granted.' : 'Browser declined persistent storage.',
+      });
+    } catch {
+      setStatusNotice({ tone: 'error', text: 'Could not request persistent storage.' });
+    }
   };
 
   const handleExportJson = async () => {
-    const blob = await exportVaultJson();
-    triggerDownload(blob, `self-chat-vault-${new Date().toISOString().slice(0, 10)}.json`);
-    setStatusMsg('Exported JSON backup.');
+    try {
+      const blob = await exportVaultJson();
+      triggerDownload(blob, `self-chat-vault-${new Date().toISOString().slice(0, 10)}.json`);
+      setStatusNotice({ tone: 'success', text: 'Exported JSON backup.' });
+    } catch (err) {
+      setStatusNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to export JSON backup.',
+      });
+    }
   };
 
   const handleExportZip = async () => {
-    const blob = await exportVaultMarkdownZip();
-    triggerDownload(blob, `self-chat-vault-${new Date().toISOString().slice(0, 10)}.zip`);
-    setStatusMsg('Exported Markdown + attachments ZIP.');
+    try {
+      const blob = await exportVaultMarkdownZip();
+      triggerDownload(blob, `self-chat-vault-${new Date().toISOString().slice(0, 10)}.zip`);
+      setStatusNotice({ tone: 'success', text: 'Exported Markdown + attachments ZIP.' });
+    } catch (err) {
+      setStatusNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to export Markdown ZIP.',
+      });
+    }
   };
 
   const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -89,17 +128,30 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
       const res = await importVaultJson(text, 'merge');
       await loadRooms();
       await hydrateSearch();
-      setStatusMsg(`Imported ${res.roomsImported} rooms and ${res.entriesImported} entries.`);
+      setStatusNotice({
+        tone: 'success',
+        text: `Imported ${res.roomsImported} rooms and ${res.entriesImported} entries.`,
+      });
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Invalid backup file.');
+      setStatusNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Invalid backup file.',
+      });
     }
   };
 
   const handlePurgeOrphans = async () => {
-    const activeEntries = await db.entries.filter((e) => e.deletedAt === null).toArray();
-    const referencedIds = new Set(activeEntries.flatMap((e) => e.attachmentIds));
-    const purged = await getRepositories().blobs.purgeOrphaned(referencedIds);
-    setStatusMsg(`Purged ${purged} orphaned attachment(s).`);
+    try {
+      const activeEntries = await db.entries.filter((e) => e.deletedAt === null).toArray();
+      const referencedIds = new Set(activeEntries.flatMap((e) => e.attachmentIds));
+      const purged = await getRepositories().blobs.purgeOrphaned(referencedIds);
+      setStatusNotice({ tone: 'success', text: `Purged ${purged} orphaned attachment(s).` });
+    } catch (err) {
+      setStatusNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to purge orphaned files.',
+      });
+    }
   };
 
   const handleSyncNow = async () => {
@@ -112,9 +164,12 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
         syncedAt: Date.now(),
       });
       setLastSyncedAt(res.syncedAt);
-      setStatusMsg('Synced snapshot to Google Drive appDataFolder.');
+      setStatusNotice({ tone: 'success', text: 'Synced snapshot to Google Drive appDataFolder.' });
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Sync failed.');
+      setStatusNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Sync failed.',
+      });
     } finally {
       setSyncing(false);
     }
@@ -122,7 +177,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isDismissing ? 'vault-modal-backdrop-exit' : ''
       }`}
       role="dialog"
@@ -131,7 +186,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
       onClick={dismiss}
     >
       <div
-        className={`vault-modal-panel vault-scroll-pane max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+        className={`vault-modal-panel vault-scroll-pane max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 ${
           isDismissing ? 'vault-modal-panel-exit' : ''
         }`}
         style={{
@@ -155,16 +210,30 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {statusMsg && (
-          <p
-            className="mb-4 rounded-xl px-3 py-2 text-xs"
+        {statusNotice && (
+          <div
+            role={statusNotice.tone === 'error' ? 'alert' : 'status'}
+            className="mb-4 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
             style={{
-              backgroundColor: 'var(--vault-surface-elevated)',
-              color: 'var(--vault-accent)',
+              backgroundColor:
+                statusNotice.tone === 'error'
+                  ? 'var(--vault-danger-soft)'
+                  : 'var(--vault-success-soft)',
+              borderColor:
+                statusNotice.tone === 'error' ? 'var(--vault-danger)' : 'var(--vault-success)',
+              color: 'var(--vault-text-primary)',
             }}
           >
-            {statusMsg}
-          </p>
+            <span>{statusNotice.text}</span>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              aria-label="Dismiss status notice"
+              className="vault-interactive flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
 
         <div className="space-y-5">
@@ -194,8 +263,9 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
                   type="text"
                   value={clientIdInput}
                   onChange={(e) => setClientIdInput(e.target.value)}
-                  placeholder="Google OAuth Client ID (xxxx.apps.googleusercontent.com)"
-                  className="vault-selectable-text w-full rounded-lg bg-black/25 px-3 py-2 text-xs outline-none"
+                  placeholder="OAuth Client ID (xxxx.apps.googleusercontent.com)"
+                  aria-label="Google OAuth Client ID"
+                  className="vault-selectable-text min-h-11 w-full rounded-xl bg-black/25 px-3 py-2 text-xs outline-none"
                 />
                 <button
                   type="button"

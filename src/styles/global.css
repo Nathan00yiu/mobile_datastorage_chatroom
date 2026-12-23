@@ -39,22 +39,27 @@ select {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition: transform 90ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition:
+    transform var(--vault-duration-fast) var(--vault-ease-out),
+    background-color var(--vault-duration-fast) ease,
+    border-color var(--vault-duration-fast) ease,
+    color var(--vault-duration-fast) ease,
+    opacity var(--vault-duration-fast) ease;
 }
 
-.vault-interactive:active {
+.vault-interactive:active:not(:disabled) {
   transform: scale(0.97);
 }
 
 .vault-send-button.has-content:not(:disabled):not(:active) {
-  transform: scale(1.04);
+  transform: scale(1.03);
 }
 
 .vault-mobile-rooms,
 .vault-mobile-stream {
   transition:
-    transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 280ms cubic-bezier(0.32, 0.72, 0, 1);
+    transform var(--vault-duration-sheet) var(--vault-ease-out),
+    opacity var(--vault-duration-sheet) var(--vault-ease-out);
 }
 
 .vault-mobile-rooms.is-active {
@@ -85,10 +90,18 @@ select {
 
 .vault-message-bubble {
   -webkit-touch-callout: none;
+  box-shadow: var(--vault-shadow-sm);
 }
 
+/* Compact floating hover toolbar that avoids reserving dead vertical space above bubbles */
 .vault-bubble-actions {
+  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--vault-duration-fast) ease,
+    transform var(--vault-duration-fast) var(--vault-ease-out);
+  transform: translate3d(0, 2px, 0);
 }
 
 @media (hover: hover) {
@@ -96,6 +109,8 @@ select {
   .vault-bubble-actions:focus-within {
     visibility: visible;
     opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -109,26 +124,27 @@ select {
 }
 
 .vault-context-backdrop {
-  background: rgb(0 0 0 / 24%);
+  background: rgba(0, 0, 0, 0.36);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  animation: vault-fade-in 160ms ease-out both;
+  animation: vault-fade-in var(--vault-duration-fast) ease-out both;
 }
 
 .vault-context-menu {
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
   overflow-y: auto;
   color: var(--vault-text-primary);
-  animation: vault-pop-in 190ms cubic-bezier(0.2, 0.85, 0.25, 1.12) both;
+  box-shadow: var(--vault-shadow-modal);
+  animation: vault-pop-in var(--vault-duration-base) var(--vault-ease-out) both;
   will-change: transform, opacity;
 }
 
 .vault-context-backdrop-exit {
-  animation: vault-fade-in 160ms ease-in reverse both;
+  animation: vault-fade-in var(--vault-duration-fast) ease-in reverse both;
 }
 
 .vault-context-menu-exit {
-  animation: vault-pop-in 190ms ease-in reverse both;
+  animation: vault-pop-in var(--vault-duration-fast) ease-in reverse both;
 }
 
 .vault-context-menu-item {
@@ -148,40 +164,46 @@ select {
 .vault-copy-toast {
   background: var(--vault-surface-elevated);
   color: var(--vault-text-primary);
+  border: 1px solid var(--vault-border);
+  box-shadow: var(--vault-shadow-modal);
   bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   transform: translate3d(-50%, 0, 0);
-  animation: vault-toast-in 180ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  animation: vault-toast-in var(--vault-duration-base) var(--vault-ease-out) both;
   will-change: transform, opacity;
 }
 
 .vault-copy-toast-exit {
-  animation: vault-toast-in 180ms ease-in reverse both;
+  animation: vault-toast-in var(--vault-duration-fast) ease-in reverse both;
 }
 
 .vault-message-pop {
-  animation: vault-message-pop 220ms cubic-bezier(0.2, 0.85, 0.25, 1.08) both;
+  animation: vault-message-pop var(--vault-duration-sheet) var(--vault-ease-out) both;
   will-change: transform, opacity;
 }
 
 .vault-modal-backdrop {
-  animation: vault-fade-in 180ms ease-out both;
+  background-color: var(--vault-backdrop);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: vault-fade-in var(--vault-duration-fast) ease-out both;
 }
 
 .vault-modal-panel {
-  animation: vault-modal-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  box-shadow: var(--vault-shadow-modal);
+  animation: vault-modal-in var(--vault-duration-base) var(--vault-ease-out) both;
   will-change: transform, opacity;
 }
 
 .vault-modal-backdrop-exit {
-  animation: vault-fade-in 180ms ease-in reverse both;
+  animation: vault-fade-in var(--vault-duration-fast) ease-in reverse both;
 }
 
 .vault-modal-panel-exit {
-  animation: vault-modal-in 180ms ease-in reverse both;
+  animation: vault-modal-in var(--vault-duration-fast) ease-in reverse both;
 }
 
 .vault-drawer-enter {
-  animation: vault-drawer-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: vault-drawer-in var(--vault-duration-sheet) var(--vault-ease-out) both;
   will-change: transform;
 }
 
@@ -198,7 +220,7 @@ select {
   border-radius: 9999px;
   background: var(--vault-accent);
   transform: translate3d(var(--filter-offset, 0px), 0, 0);
-  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--vault-duration-base) var(--vault-ease-out);
   pointer-events: none;
 }
 
@@ -208,22 +230,22 @@ select {
 }
 
 @keyframes vault-pop-in {
-  from { opacity: 0; transform: scale(0.85); }
+  from { opacity: 0; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes vault-message-pop {
-  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.95); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes vault-toast-in {
-  from { opacity: 0; transform: translate3d(-50%, 12px, 0); }
+  from { opacity: 0; transform: translate3d(-50%, 10px, 0); }
   to { opacity: 1; transform: translate3d(-50%, 0, 0); }
 }
 
 @keyframes vault-modal-in {
-  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.98); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
@@ -261,7 +283,7 @@ select {
 
 .vault-composer-input:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 1px var(--vault-border);
+  box-shadow: 0 0 0 2px var(--vault-accent);
 }
 
 .vault-scroll-pane {
@@ -269,6 +291,8 @@ select {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vault-border) transparent;
 }
 
 .vault-no-scrollbar {
@@ -304,7 +328,7 @@ select {
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 1px solid var(--vault-border);
+  outline: 2px solid var(--vault-accent);
   outline-offset: 0;
 }
 

@@ -1,5 +1,16 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, Copy, ExternalLink, MessageCircle, Pencil, Pin, Star, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Pencil,
+  Pin,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -45,6 +56,7 @@ function EntryBubble({
   isContextFocused,
   onLongPress,
   onDismissContextMenu,
+  onRequestDelete,
 }: {
   entry: StreamEntry;
   originRoomLabel?: string;
@@ -52,6 +64,7 @@ function EntryBubble({
   isContextFocused: boolean;
   onLongPress: (entry: StreamEntry, rect: DOMRect) => void;
   onDismissContextMenu: () => void;
+  onRequestDelete: (entry: StreamEntry) => void;
 }) {
   const updateEntry = useStreamStore((s) => s.updateEntry);
   const editingEntryId = useStreamStore((s) => s.editingEntryId);
@@ -62,6 +75,7 @@ function EntryBubble({
   const [editingLinkTitle, setEditingLinkTitle] = useState(false);
   const [linkTitleDraft, setLinkTitleDraft] = useState(entry.linkMeta?.title ?? '');
   const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStartRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
   const isEditing = editingEntryId === entry.id;
@@ -69,6 +83,7 @@ function EntryBubble({
   useEffect(() => {
     return () => {
       if (pressTimerRef.current) clearTimeout(pressTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -123,7 +138,8 @@ function EntryBubble({
     const ok = await copyTextToClipboard(entry.content);
     if (ok) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1200);
     }
   };
 
@@ -157,8 +173,12 @@ function EntryBubble({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onLongPress(entry, event.currentTarget.getBoundingClientRect());
+        }}
         onClick={handleBubbleClick}
-        className={`vault-message-bubble relative max-w-[82%] rounded-xl px-3.5 py-2 shadow-sm transition-transform md:max-w-[72%] ${
+        className={`vault-message-bubble relative max-w-[85%] rounded-2xl px-3.5 py-2.5 transition-transform md:max-w-[72%] ${
           isContextFocused ? 'vault-message-bubble-focused' : ''
         } ${entry.optimisticStatus === 'pending' ? 'vault-message-pop' : ''} ${
           isContextFocused ? 'scale-[0.98]' : ''
@@ -170,54 +190,69 @@ function EntryBubble({
           transform: isContextFocused ? 'scale(0.98)' : undefined,
         }}
       >
-        <div className="mb-1 flex items-center justify-between gap-3">
-          {originRoomLabel ? (
+        {originRoomLabel && (
+          <div className="mb-1.5 flex items-center">
             <span
-              className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+              className="rounded-md px-1.5 py-0.5 text-[10px] font-medium"
               style={{
-                backgroundColor: 'rgba(0, 0, 0, 0.22)',
+                backgroundColor: 'rgba(0, 0, 0, 0.24)',
                 color: 'var(--vault-text-primary)',
               }}
             >
               {originRoomLabel}
             </span>
-          ) : (
-            <span />
-          )}
-
-          <div
-            className="vault-bubble-actions flex items-center gap-0.5 opacity-0 transition-opacity"
-            style={{ color: 'var(--vault-text-muted)' }}
-          >
-            <button
-              type="button"
-              onClick={handleCopy}
-              aria-label="Copy entry"
-              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => updateEntry(entry.id, { isStarred: !entry.isStarred })}
-              aria-label={entry.isStarred ? 'Unstar entry' : 'Star entry'}
-              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
-              style={{ color: entry.isStarred ? '#facc15' : undefined }}
-            >
-              <Star className="h-3.5 w-3.5" fill={entry.isStarred ? 'currentColor' : 'none'} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDraft(entry.content);
-                setEditingEntryId(entry.id);
-              }}
-              aria-label="Edit entry"
-              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
           </div>
+        )}
+
+        <div
+          className="vault-bubble-actions absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 rounded-xl border px-1 py-0.5 shadow-lg"
+          style={{
+            backgroundColor: 'var(--vault-surface-elevated)',
+            borderColor: 'var(--vault-border)',
+            color: 'var(--vault-text-muted)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleCopy}
+            aria-label="Copy entry"
+            title="Copy"
+            className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+          >
+            {copied ? <Check className="h-3.5 w-3.5" style={{ color: 'var(--vault-accent)' }} /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => updateEntry(entry.id, { isStarred: !entry.isStarred })}
+            aria-label={entry.isStarred ? 'Unstar entry' : 'Star entry'}
+            title={entry.isStarred ? 'Unstar' : 'Star'}
+            className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+            style={{ color: entry.isStarred ? '#facc15' : undefined }}
+          >
+            <Star className="h-3.5 w-3.5" fill={entry.isStarred ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(entry.content);
+              setEditingEntryId(entry.id);
+            }}
+            aria-label="Edit entry"
+            title="Edit"
+            className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onRequestDelete(entry)}
+            aria-label="Delete entry"
+            title="Delete"
+            className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+            style={{ color: 'var(--vault-danger)' }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         {isEditing ? (
@@ -225,8 +260,18 @@ function EntryBubble({
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  setEditingEntryId(null);
+                } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void handleSaveEdit();
+                }
+              }}
               rows={3}
-              className="vault-selectable-text w-full rounded bg-black/20 p-2 text-sm outline-none"
+              aria-label="Edit message content"
+              className="vault-selectable-text w-full rounded-lg bg-black/25 p-2.5 text-sm outline-none"
               style={{ color: 'var(--vault-text-primary)' }}
             />
             <div className="flex justify-end gap-2">
@@ -366,7 +411,11 @@ export function MessageStream({
   const hasMore = useStreamStore((s) => s.hasMore);
   const isLoading = useStreamStore((s) => s.isLoading);
   const filter = useStreamStore((s) => s.filter);
+  const streamError = useStreamStore((s) => s.error);
+  const loadStream = useStreamStore((s) => s.loadStream);
   const loadOlder = useStreamStore((s) => s.loadOlder);
+  const setFilter = useStreamStore((s) => s.setFilter);
+  const clearError = useStreamStore((s) => s.clearError);
   const deleteEntry = useStreamStore((s) => s.deleteEntry);
   const updateEntry = useStreamStore((s) => s.updateEntry);
   const setEditingEntryId = useStreamStore((s) => s.setEditingEntryId);
@@ -383,6 +432,9 @@ export function MessageStream({
   const [copyToast, setCopyToast] = useState(false);
   const [copyToastLeaving, setCopyToastLeaving] = useState(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contextCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRaf1Ref = useRef<number | null>(null);
+  const scrollRaf2Ref = useRef<number | null>(null);
 
   const includeDescendants = useRoomsStore((s) => s.includeDescendants);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
@@ -413,6 +465,12 @@ export function MessageStream({
     setContextMenu((current) =>
       current && !current.isClosing ? { ...current, isClosing: true } : current,
     );
+    if (contextCloseTimerRef.current) clearTimeout(contextCloseTimerRef.current);
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
+    contextCloseTimerRef.current = setTimeout(() => {
+      contextCloseTimerRef.current = null;
+      setContextMenu(null);
+    }, delay);
   }, []);
 
   useEffect(() => {
@@ -427,6 +485,9 @@ export function MessageStream({
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (contextCloseTimerRef.current) clearTimeout(contextCloseTimerRef.current);
+      if (scrollRaf1Ref.current !== null) cancelAnimationFrame(scrollRaf1Ref.current);
+      if (scrollRaf2Ref.current !== null) cancelAnimationFrame(scrollRaf2Ref.current);
     };
   }, []);
 
@@ -459,16 +520,21 @@ export function MessageStream({
     const el = scrollContainerRef.current;
     if (!el) return;
 
+    if (scrollRaf1Ref.current !== null) cancelAnimationFrame(scrollRaf1Ref.current);
+    if (scrollRaf2Ref.current !== null) cancelAnimationFrame(scrollRaf2Ref.current);
+
     programmaticScrollRef.current = true;
     userScrolledUpRef.current = false;
     el.scrollTop = el.scrollHeight;
 
-    requestAnimationFrame(() => {
+    scrollRaf1Ref.current = requestAnimationFrame(() => {
+      scrollRaf1Ref.current = null;
       if (!userScrolledUpRef.current) {
         const current = scrollContainerRef.current;
         if (current) current.scrollTop = current.scrollHeight;
       }
-      requestAnimationFrame(() => {
+      scrollRaf2Ref.current = requestAnimationFrame(() => {
+        scrollRaf2Ref.current = null;
         programmaticScrollRef.current = false;
       });
     });
@@ -600,16 +666,74 @@ export function MessageStream({
 
   if (isLoading && entries.length === 0) {
     return (
-      <div className="vault-wallpaper flex flex-1 items-center justify-center">
-        <span className="text-sm" style={{ color: 'var(--vault-text-muted)' }}>
-          Loading {roomName}...
-        </span>
+      <div
+        role="status"
+        aria-label={`Loading ${roomName}`}
+        className="vault-wallpaper flex flex-1 flex-col justify-end gap-3 p-4"
+      >
+        {[58, 72, 46].map((widthPct, idx) => (
+          <div key={idx} className="flex justify-end">
+            <div
+              className="h-14 animate-pulse rounded-2xl border"
+              style={{
+                width: `${widthPct}%`,
+                maxWidth: '340px',
+                backgroundColor: 'var(--vault-surface-elevated)',
+                borderColor: 'var(--vault-border)',
+              }}
+            />
+          </div>
+        ))}
       </div>
     );
   }
 
+  const filterEmptyTitle =
+    filter === 'starred'
+      ? 'No starred notes yet'
+      : filter === 'code'
+        ? 'No code snippets yet'
+        : filter === 'media'
+          ? 'No media attachments yet'
+          : 'Nothing saved here yet';
+
   return (
     <>
+      {streamError && (
+        <div
+          role="alert"
+          className="vault-chrome flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2 text-xs"
+          style={{
+            backgroundColor: 'var(--vault-danger-soft)',
+            borderColor: 'var(--vault-danger)',
+            color: 'var(--vault-text-primary)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--vault-danger)' }} />
+            <span className="truncate">{streamError}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void loadStream(queryRoomIds)}
+              className="vault-interactive min-h-10 rounded-lg px-2.5 text-xs font-semibold underline"
+              style={{ color: 'var(--vault-danger)' }}
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={clearError}
+              aria-label="Dismiss stream error"
+              className="vault-interactive flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
@@ -625,14 +749,27 @@ export function MessageStream({
               <MessageCircle className="h-5 w-5" />
             </div>
             <p className="text-sm font-semibold" style={{ color: 'var(--vault-text-primary)' }}>
-              {filter === 'starred' ? 'No starred notes yet' : 'Nothing saved here yet'}
+              {filterEmptyTitle}
             </p>
-            {filter !== 'starred' && activeRoom && activeRoom.depth < 3 && (
+            {filter !== 'all' ? (
+              <>
+                <p className="mt-1.5 max-w-xs text-xs leading-relaxed" style={{ color: 'var(--vault-text-muted)' }}>
+                  No entries match the current filter in {roomName}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void setFilter('all', queryRoomIds)}
+                  className="vault-interactive mt-3 min-h-11 rounded-xl px-4 text-xs font-semibold text-white"
+                  style={{ backgroundColor: 'var(--vault-accent)' }}
+                >
+                  Show all notes
+                </button>
+              </>
+            ) : activeRoom && activeRoom.depth < 3 ? (
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed" style={{ color: 'var(--vault-text-muted)' }}>
                 Write a note below to save it, or use the folder button above to create a sub-room.
               </p>
-            )}
-            {filter !== 'starred' && (!activeRoom || activeRoom.depth === 3) && (
+            ) : (
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed" style={{ color: 'var(--vault-text-muted)' }}>
                 Write a note below to save it for later.
               </p>
@@ -674,6 +811,7 @@ export function MessageStream({
                     isContextFocused={contextMenu?.entry.id === entry.id}
                     onLongPress={handleLongPress}
                     onDismissContextMenu={dismissContextMenu}
+                    onRequestDelete={setDeletingEntry}
                   />
                 </div>
               );
@@ -705,9 +843,6 @@ export function MessageStream({
               borderColor: 'var(--vault-border)',
             }}
             onClick={(event) => event.stopPropagation()}
-            onAnimationEnd={() => {
-              if (contextMenu.isClosing) setContextMenu(null);
-            }}
           >
             <button
               type="button"

@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyTextToClipboard } from '@/utils/clipboard';
 
 let shikiHighlighterPromise: Promise<{
@@ -29,6 +29,13 @@ export function CodeBlockView({
 }) {
   const [highlightedHtml, setHighlightedHtml] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,18 +69,20 @@ export function CodeBlockView({
     const ok = await copyTextToClipboard(code);
     if (ok) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1200);
     }
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0d1117] text-xs">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5 text-[11px] text-slate-400">
+    <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0d1117] text-xs">
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1 text-[11px] text-slate-400">
         <span className="font-mono">{filename ? `${filename} (${language})` : language}</span>
         <button
           type="button"
           onClick={handleCopyCode}
-          className="vault-interactive flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10"
+          aria-label="Copy code snippet"
+          className="vault-interactive flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/10"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>

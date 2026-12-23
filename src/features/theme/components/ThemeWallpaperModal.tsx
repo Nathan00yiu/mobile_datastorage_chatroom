@@ -1,5 +1,5 @@
 import { ImagePlus, Palette, RotateCcw, Trash2, X } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useRoomsStore } from '@/features/rooms/store';
 import { PRESET_THEMES } from '@/features/theme/presets';
 import { useThemeStore } from '@/features/theme/store';
@@ -54,51 +54,85 @@ export function ThemeWallpaperModal({
       ? (activeRoom?.wallpaperImage ?? null)
       : (activeTheme.wallpaperImage ?? null),
   );
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismiss]);
 
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const dataUrl = await readFileAsDataUrl(file);
-    setWallpaperImage(dataUrl);
+    setError(null);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setWallpaperImage(dataUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load wallpaper image.');
+    }
   };
 
   const handleApply = async () => {
-    if (scope === 'room' && activeRoom) {
-      await updateRoom(activeRoom.id, {
-        wallpaperColor: bgColor,
-        wallpaperImage,
-      });
-    } else {
-      await saveCustomTheme(
-        {
-          wallpaperTint: bgColor,
-          bubbleOut: bubbleColor,
-          accent: accentColor,
-          accentHover: accentColor,
-        },
-        wallpaperImage,
-      );
+    if (isSaving) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      if (scope === 'room' && activeRoom) {
+        await updateRoom(activeRoom.id, {
+          wallpaperColor: bgColor,
+          wallpaperImage,
+        });
+      } else {
+        await saveCustomTheme(
+          {
+            wallpaperTint: bgColor,
+            bubbleOut: bubbleColor,
+            accent: accentColor,
+            accentHover: accentColor,
+          },
+          wallpaperImage,
+        );
+      }
+      dismiss();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save wallpaper settings.');
+      setIsSaving(false);
     }
-    dismiss();
   };
 
   const handleReset = async () => {
-    if (scope === 'room' && activeRoom) {
-      await updateRoom(activeRoom.id, {
-        wallpaperColor: null,
-        wallpaperImage: null,
-      });
+    if (isSaving) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      if (scope === 'room' && activeRoom) {
+        await updateRoom(activeRoom.id, {
+          wallpaperColor: null,
+          wallpaperImage: null,
+        });
+      } else {
+        await setActiveTheme('whatsapp-dark');
+      }
       dismiss();
-    } else {
-      await setActiveTheme('whatsapp-dark');
-      dismiss();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset wallpaper.');
+      setIsSaving(false);
     }
   };
 
   return (
     <div
-      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isDismissing ? 'vault-modal-backdrop-exit' : ''
       }`}
       role="dialog"
@@ -107,7 +141,7 @@ export function ThemeWallpaperModal({
       onClick={dismiss}
     >
       <div
-        className={`vault-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+        className={`vault-modal-panel vault-scroll-pane max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 ${
           isDismissing ? 'vault-modal-panel-exit' : ''
         }`}
         style={{
@@ -133,6 +167,19 @@ export function ThemeWallpaperModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-xl px-3 py-2 text-xs"
+            style={{
+              backgroundColor: 'var(--vault-danger-soft)',
+              color: 'var(--vault-danger)',
+            }}
+          >
+            {error}
+          </p>
+        )}
 
         <div className="space-y-4">
           {activeRoom && (
@@ -178,7 +225,7 @@ export function ThemeWallpaperModal({
               <p className="mb-1.5 text-xs font-medium" style={{ color: 'var(--vault-text-muted)' }}>
                 Quick Presets
               </p>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {PRESET_THEMES.map((preset) => (
                   <button
                     key={preset.id}
@@ -190,7 +237,7 @@ export function ThemeWallpaperModal({
                       setAccentColor(preset.tokens.accent);
                       setWallpaperImage(null);
                     }}
-                    className="vault-interactive min-h-11 min-w-11 flex-1 rounded-xl border px-3 py-2 text-xs font-medium"
+                    className="vault-interactive flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[11px] leading-tight font-medium sm:text-xs"
                     style={{
                       borderColor:
                         activeThemeId === preset.id
@@ -199,7 +246,17 @@ export function ThemeWallpaperModal({
                       backgroundColor: 'var(--vault-surface-elevated)',
                     }}
                   >
-                    {preset.isDark ? '🌙 Dark' : '☀️ Light'}
+                    <span>
+                      {preset.isDark ? '🌙 ' : '☀️ '}
+                      {preset.name}
+                    </span>
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border"
+                      style={{
+                        backgroundColor: preset.tokens.accent,
+                        borderColor: 'var(--vault-border)',
+                      }}
+                    />
                   </button>
                 ))}
               </div>
@@ -380,11 +437,12 @@ export function ThemeWallpaperModal({
             </button>
             <button
               type="button"
-              onClick={handleApply}
-              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white"
+              disabled={isSaving}
+              onClick={() => void handleApply()}
+              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
               style={{ backgroundColor: 'var(--vault-accent)' }}
             >
-              Apply
+              {isSaving ? 'Applying...' : 'Apply'}
             </button>
           </div>
         </div>

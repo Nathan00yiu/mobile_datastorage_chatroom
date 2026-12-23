@@ -26,4 +26,19 @@ describe('IdbBlobRepository', () => {
     await blobs.deleteBlob(meta.id);
     expect(await blobs.getBlob(meta.id)).toBeNull();
   });
+
+  it('purges only unreferenced orphaned blobs and handles empty/special file metadata', async () => {
+    const kept = await blobs.saveFile(new File(['keep'], 'report <final>.pdf', { type: 'application/pdf' }));
+    const orphan = await blobs.saveFile(new File([], '', { type: '' }));
+
+    expect(orphan.filename).toBe('attachment');
+    expect(orphan.mimeType).toBe('application/octet-stream');
+    expect(orphan.size).toBe(0);
+
+    const purgedCount = await blobs.purgeOrphaned(new Set([kept.id]));
+    expect(purgedCount).toBe(1);
+    expect(await blobs.getBlob(kept.id)).not.toBeNull();
+    expect(await blobs.getBlob(orphan.id)).toBeNull();
+    expect(await blobs.getBlob('nonexistent-id')).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import { FolderInput, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Room } from '@/domain/models/room';
 import { assertCanMoveRoom } from '@/domain/tree/depthGuard';
 import { useRoomsStore } from '@/features/rooms/store';
@@ -16,6 +16,17 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
   const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
   const [error, setError] = useState<string | null>(null);
   const [isMoving, setIsMoving] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismiss]);
 
   const canMoveTo = (targetParent: Room | null): { allowed: boolean; reason?: string } => {
     if (targetParent?.id === room.parentId || (!targetParent && room.parentId === null)) {
@@ -45,15 +56,16 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
 
   return (
     <div
-      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isDismissing ? 'vault-modal-backdrop-exit' : ''
       }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="move-room-title"
+      onClick={dismiss}
     >
       <div
-        className={`vault-modal-panel w-full max-w-md rounded-2xl border p-5 shadow-xl ${
+        className={`vault-modal-panel w-full max-w-md rounded-2xl border p-5 ${
           isDismissing ? 'vault-modal-panel-exit' : ''
         }`}
         style={{
@@ -61,6 +73,7 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
           borderColor: 'var(--vault-border)',
           color: 'var(--vault-text-primary)',
         }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">

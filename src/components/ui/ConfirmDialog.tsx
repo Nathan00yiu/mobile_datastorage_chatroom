@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
+import { useEffect } from 'react';
 import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 interface ConfirmDialogProps {
@@ -21,9 +22,21 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const { isDismissing, dismiss } = useAnimatedDismiss(onCancel);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismiss]);
+
   return (
     <div
-      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 ${
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-[70] flex items-center justify-center p-4 ${
         isDismissing ? 'vault-modal-backdrop-exit' : ''
       }`}
       role="dialog"
@@ -32,7 +45,7 @@ export function ConfirmDialog({
       onClick={dismiss}
     >
       <div
-        className={`vault-modal-panel w-full max-w-sm rounded-2xl border p-5 shadow-2xl ${
+        className={`vault-modal-panel w-full max-w-sm rounded-2xl border p-5 ${
           isDismissing ? 'vault-modal-panel-exit' : ''
         }`}
         style={{

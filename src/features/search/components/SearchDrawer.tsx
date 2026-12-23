@@ -49,7 +49,8 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
 
   return (
     <aside
-      className="vault-drawer-enter vault-chrome fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l shadow-2xl md:static md:w-84 md:shadow-none"
+      aria-label="Search Vault"
+      className="vault-drawer-enter vault-chrome fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l shadow-2xl lg:static lg:w-84 lg:max-w-none lg:shadow-none"
       style={{
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',
@@ -111,14 +112,62 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
 
       <div className="vault-scroll-pane flex-1 space-y-2 overflow-y-auto p-3">
         {isSearching && (
-          <p className="text-xs" style={{ color: 'var(--vault-text-muted)' }}>
-            Searching...
-          </p>
+          <div role="status" aria-label="Searching notes" className="space-y-2">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-xl border"
+                style={{
+                  borderColor: 'var(--vault-border)',
+                  backgroundColor: 'var(--vault-surface-elevated)',
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {!isSearching && !query.trim() && (
+          <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+            <Search className="mb-2 h-6 w-6 opacity-50" style={{ color: 'var(--vault-text-muted)' }} />
+            <p className="text-xs font-medium" style={{ color: 'var(--vault-text-primary)' }}>
+              Search saved notes
+            </p>
+            <p className="mt-1 text-xs" style={{ color: 'var(--vault-text-muted)' }}>
+              Type keywords or #tags to jump straight to any message.
+            </p>
+          </div>
         )}
         {!isSearching && query.trim() && results.length === 0 && (
-          <p className="text-xs" style={{ color: 'var(--vault-text-muted)' }}>
-            No matching entries found.
-          </p>
+          <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+            <p className="text-sm font-medium" style={{ color: 'var(--vault-text-primary)' }}>
+              No matching entries found.
+            </p>
+            <p className="mt-1 text-xs" style={{ color: 'var(--vault-text-muted)' }}>
+              Try another keyword or expand your search scope.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {scope !== 'vault' && (
+                <button
+                  type="button"
+                  onClick={() => setScope('vault')}
+                  className="vault-interactive min-h-11 rounded-xl px-3.5 text-xs font-semibold text-white"
+                  style={{ backgroundColor: 'var(--vault-accent)' }}
+                >
+                  Search Entire Vault
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="vault-interactive min-h-11 rounded-xl border px-3.5 text-xs font-medium hover:bg-white/5"
+                style={{
+                  borderColor: 'var(--vault-border)',
+                  color: 'var(--vault-text-primary)',
+                }}
+              >
+                Clear search
+              </button>
+            </div>
+          </div>
         )}
         {results.map((hit) => {
           const room = roomsById.get(hit.roomId);

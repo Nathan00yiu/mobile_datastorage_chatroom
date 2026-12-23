@@ -1,4 +1,5 @@
 import { ArrowLeft, ChevronRight, FolderPlus, Palette, Pencil, Search } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { Room } from '@/domain/models/room';
 import { getRoomBreadcrumbs } from '@/domain/tree/roomTree';
 import { useRoomsStore } from '@/features/rooms/store';
@@ -22,6 +23,13 @@ export function RoomBreadcrumbs({
 
   const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
   const breadcrumbs = activeRoomId ? getRoomBreadcrumbs(activeRoomId, roomsById) : [];
+  const trailRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = trailRef.current;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+  }, [activeRoomId, breadcrumbs.length]);
 
   return (
     <header
@@ -31,7 +39,7 @@ export function RoomBreadcrumbs({
         borderColor: 'var(--vault-border)',
       }}
     >
-      <div className="vault-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div ref={trailRef} className="vault-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
         <button
           type="button"
           onClick={onBackMobile}

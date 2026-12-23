@@ -40,8 +40,11 @@ function syncPwaManifestSurfaceColor(surfaceColor: string): void {
   if (previousUrl) URL.revokeObjectURL(previousUrl);
 }
 
-export function applyThemeTokensToRoot(tokens: ThemeTokens): void {
+export function applyThemeTokensToRoot(tokens: ThemeTokens, isDark?: boolean): void {
   const root = document.documentElement.style;
+  if (typeof isDark === 'boolean') {
+    root.setProperty('color-scheme', isDark ? 'dark' : 'light');
+  }
   root.setProperty('--vault-bg', tokens.bg);
   root.setProperty('--vault-wallpaper-tint', tokens.wallpaperTint);
   root.setProperty('--vault-sidebar-bg', tokens.sidebarBg);
@@ -85,14 +88,14 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     ]);
     const all = [...PRESET_THEMES, ...customThemes];
     const active = all.find((t) => t.id === activeId) ?? PRESET_THEMES[0]!;
-    applyThemeTokensToRoot(active.tokens);
+    applyThemeTokensToRoot(active.tokens, active.isDark);
     set({ themes: all, activeThemeId: active.id });
   },
 
   setActiveTheme: async (id) => {
     const theme = get().themes.find((t) => t.id === id);
     if (!theme) return;
-    applyThemeTokensToRoot(theme.tokens);
+    applyThemeTokensToRoot(theme.tokens, theme.isDark);
     set({ activeThemeId: id });
     await getRepositories().themes.setActiveThemeId(id);
   },
@@ -111,7 +114,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     const saved = await getRepositories().themes.saveCustomTheme(custom);
     const withoutPrev = get().themes.filter((t) => t.id !== saved.id);
     const nextThemes = [...withoutPrev, saved];
-    applyThemeTokensToRoot(saved.tokens);
+    applyThemeTokensToRoot(saved.tokens, saved.isDark);
     set({ themes: nextThemes, activeThemeId: saved.id });
     await getRepositories().themes.setActiveThemeId(saved.id);
   },

@@ -4,6 +4,12 @@ import type { Entry } from '@/domain/models/entry';
 const repositories = vi.hoisted(() => ({
   queryStream: vi.fn(),
   createEntry: vi.fn(),
+  updateEntry: vi.fn(),
+}));
+
+const searchStoreMock = vi.hoisted(() => ({
+  upsertRecord: vi.fn(),
+  removeRecord: vi.fn(),
 }));
 
 vi.mock('@/data/repositories/container', () => ({
@@ -11,8 +17,15 @@ vi.mock('@/data/repositories/container', () => ({
     entries: {
       queryStream: repositories.queryStream,
       create: repositories.createEntry,
+      update: repositories.updateEntry,
     },
   }),
+}));
+
+vi.mock('@/features/search/store', () => ({
+  useSearchStore: {
+    getState: () => searchStoreMock,
+  },
 }));
 
 import { useStreamStore } from '@/features/stream/store';
@@ -44,6 +57,9 @@ describe('stream store query races', () => {
   beforeEach(() => {
     repositories.queryStream.mockReset();
     repositories.createEntry.mockReset();
+    repositories.updateEntry.mockReset();
+    searchStoreMock.upsertRecord.mockReset();
+    searchStoreMock.removeRecord.mockReset();
     useStreamStore.setState({
       entries: [],
       hasMore: false,
@@ -103,5 +119,28 @@ describe('stream store query races', () => {
     expect(useStreamStore.getState().entries.map((entry) => entry.content)).toEqual([
       'Sent while loading',
     ]);
+  });
+
+  it('syncs edited entry content and tags to the search index', async () => {
+    const original = makeEntry('e-edit', 'room-1', 'Original text');
+    const updated: Entry = {
+      ...original,
+      content: 'Edited text #updated',
+      tags: ['updated'],
+      updatedAt: original.updatedAt + 100,
+    };
+    repositories.updateEntry.mockResolvedValue(updated);
+    useStreamStore.setState({ entries: [original] });
+
+    await useStreamStore.getState().updateEntry('e-edit', { content: 'Edited text #updated' });
+
+    expect(searchStoreMock.upsertRecord).toHaveBeenCalledWith({
+      id: updated.id,
+      roomId: updated.roomId,
+      type: updated.type,
+      content: updated.content,
+      tags: updated.tags,
+      createdAt: updated.createdAt,
+    });
   });
 });
