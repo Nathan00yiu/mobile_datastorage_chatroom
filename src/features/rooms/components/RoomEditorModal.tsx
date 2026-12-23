@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Room } from '@/domain/models/room';
 import { useRoomsStore } from '@/features/rooms/store';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 const EMOJI_PRESETS = [
   '💬',
@@ -33,6 +34,7 @@ interface RoomEditorModalProps {
 export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: RoomEditorModalProps) {
   const createRoom = useRoomsStore((s) => s.createRoom);
   const updateRoom = useRoomsStore((s) => s.updateRoom);
+  const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
 
   const [name, setName] = useState(mode === 'edit' && room ? room.name : '');
   const [icon, setIcon] = useState(mode === 'edit' && room ? room.icon : '💬');
@@ -64,9 +66,9 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
           icon: trimmedIcon,
           description: description.trim(),
         });
-        onCreated?.();
       }
-      onClose();
+      dismiss();
+      if (mode === 'create' && onCreated) setTimeout(onCreated, 200);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save room');
     }
@@ -74,11 +76,15 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
+      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
+      onClick={dismiss}
     >
       <div
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border p-5 shadow-2xl"
+        className={`vault-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -103,7 +109,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label="Close room editor"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:opacity-80"
           >
@@ -203,7 +209,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: 
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium"
               style={{ color: 'var(--vault-text-muted)' }}
             >

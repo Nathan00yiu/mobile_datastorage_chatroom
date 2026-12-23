@@ -326,7 +326,9 @@ export function ComposerBar({
           disabled={!roomId || (!text.trim() && stagedFiles.length === 0)}
           onClick={handleSend}
           aria-label="Send entry"
-          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-opacity active:scale-95 disabled:opacity-40"
+          className={`vault-interactive vault-send-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-[transform,opacity] duration-200 disabled:opacity-40 ${
+            text.trim() || stagedFiles.length > 0 ? 'has-content' : ''
+          }`}
           style={{ backgroundColor: 'var(--vault-accent)' }}
         >
           <SendHorizontal className="h-5 w-5" />

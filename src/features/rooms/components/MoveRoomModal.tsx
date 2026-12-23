@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Room } from '@/domain/models/room';
 import { assertCanMoveRoom } from '@/domain/tree/depthGuard';
 import { useRoomsStore } from '@/features/rooms/store';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 interface MoveRoomModalProps {
   room: Room;
@@ -12,6 +13,7 @@ interface MoveRoomModalProps {
 export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
   const rooms = useRoomsStore((s) => s.rooms);
   const moveRoom = useRoomsStore((s) => s.moveRoom);
+  const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
   const [error, setError] = useState<string | null>(null);
   const [isMoving, setIsMoving] = useState(false);
 
@@ -32,7 +34,7 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
     setError(null);
     try {
       await moveRoom(room.id, targetParentId);
-      onClose();
+      dismiss();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to move room');
       setIsMoving(false);
@@ -43,13 +45,17 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
 
   return (
     <div
-      className="vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="move-room-title"
     >
       <div
-        className="w-full max-w-md rounded-2xl border p-5 shadow-xl"
+        className={`vault-modal-panel w-full max-w-md rounded-2xl border p-5 shadow-xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -65,7 +71,7 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label="Close modal"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >

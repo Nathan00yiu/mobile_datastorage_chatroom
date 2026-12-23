@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { useRoomsStore } from '@/features/rooms/store';
 import { PRESET_THEMES } from '@/features/theme/presets';
 import { useThemeStore } from '@/features/theme/store';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 const BG_SWATCHES = ['#0d1921', '#1b2836', '#1f1b2e', '#14261c', '#efeae2', '#e8eef5', '#fceee9'];
 const BUBBLE_SWATCHES = ['#005c4b', '#1d4ed8', '#6d28d9', '#9f1239', '#d9fdd3', '#dbeafe'];
@@ -28,6 +29,7 @@ export function ThemeWallpaperModal({
   const activeThemeId = useThemeStore((s) => s.activeThemeId);
   const setActiveTheme = useThemeStore((s) => s.setActiveTheme);
   const saveCustomTheme = useThemeStore((s) => s.saveCustomTheme);
+  const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
 
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
   const roomsById = useRoomsStore((s) => s.roomsById);
@@ -78,7 +80,7 @@ export function ThemeWallpaperModal({
         wallpaperImage,
       );
     }
-    onClose();
+    dismiss();
   };
 
   const handleReset = async () => {
@@ -87,23 +89,27 @@ export function ThemeWallpaperModal({
         wallpaperColor: null,
         wallpaperImage: null,
       });
-      onClose();
+      dismiss();
     } else {
       await setActiveTheme('whatsapp-dark');
-      onClose();
+      dismiss();
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`vault-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="wallpaper-modal-title"
-      onClick={onClose}
+      onClick={dismiss}
     >
       <div
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl"
+        className={`vault-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -120,7 +126,7 @@ export function ThemeWallpaperModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label="Close theme modal"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:opacity-80"
           >
@@ -366,7 +372,7 @@ export function ThemeWallpaperModal({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium"
               style={{ color: 'var(--vault-text-muted)' }}
             >

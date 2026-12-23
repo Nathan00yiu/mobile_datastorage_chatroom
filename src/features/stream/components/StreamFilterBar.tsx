@@ -42,23 +42,31 @@ export function StreamFilterBar({
           {includeDescendants ? 'Viewing Descendants' : 'View All Descendants'}
         </button>
       )}
-      {FILTERS.map((f) => {
-        const active = activeFilter === f.id;
-        return (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => onSelectFilter(f.id)}
-            className="vault-interactive min-h-11 min-w-11 shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors active:scale-[0.98]"
-            style={{
-              backgroundColor: active ? 'var(--vault-accent)' : 'var(--vault-surface-elevated)',
-              color: active ? '#ffffff' : 'var(--vault-text-muted)',
-            }}
-          >
-            {f.label}
-          </button>
-        );
-      })}
+      <div className="vault-filter-group flex shrink-0 gap-1.5">
+        <span
+          className="vault-filter-highlight"
+          aria-hidden="true"
+          style={{ transform: `translate3d(${FILTERS.findIndex((item) => item.id === activeFilter) * 78}px, 0, 0)` }}
+        />
+        {FILTERS.map((f) => {
+          const active = activeFilter === f.id;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => onSelectFilter(f.id)}
+              aria-pressed={active}
+              className="vault-interactive relative z-0 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-full px-2 py-1 text-xs font-medium transition-colors"
+              style={{
+                backgroundColor: active ? 'transparent' : 'var(--vault-surface-elevated)',
+                color: active ? '#ffffff' : 'var(--vault-text-muted)',
+              }}
+            >
+              {f.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

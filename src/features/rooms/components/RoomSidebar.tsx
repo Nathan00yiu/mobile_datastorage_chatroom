@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { RoomLatestPreview } from '@/data/repositories/types';
 import type { Room } from '@/domain/models/room';
@@ -252,6 +252,8 @@ export function RoomSidebar({
   const [roomSearch, setRoomSearch] = useState('');
   const [showTopMenu, setShowTopMenu] = useState(false);
   const [actionRoom, setActionRoom] = useState<Room | null>(null);
+  const [isActionClosing, setIsActionClosing] = useState(false);
+  const actionCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [editorState, setEditorState] = useState<
     | { mode: 'create'; parentRoom: Room | null }
     | { mode: 'edit'; room: Room }
@@ -263,6 +265,22 @@ export function RoomSidebar({
   const handleSelectRoom = (id: string) => {
     selectRoom(id);
     onRoomSelected?.();
+  };
+
+  useEffect(() => () => {
+    if (actionCloseTimerRef.current) clearTimeout(actionCloseTimerRef.current);
+  }, []);
+
+  const closeActionSheet = (afterClose?: () => void) => {
+    if (isActionClosing) return;
+    setIsActionClosing(true);
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+    actionCloseTimerRef.current = setTimeout(() => {
+      setActionRoom(null);
+      setIsActionClosing(false);
+      actionCloseTimerRef.current = null;
+      afterClose?.();
+    }, delay);
   };
 
   const trimmedSearch = roomSearch.trim().toLowerCase();
@@ -476,11 +494,15 @@ export function RoomSidebar({
       {/* iOS-Style Room Action Sheet (Long-press / Right-click) */}
       {actionRoom && (
         <div
-          className="vault-chrome fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 md:items-center"
-          onClick={() => setActionRoom(null)}
+          className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 md:items-center ${
+            isActionClosing ? 'vault-modal-backdrop-exit' : ''
+          }`}
+          onClick={() => closeActionSheet()}
         >
           <div
-            className="w-full max-w-sm overflow-hidden rounded-2xl border shadow-2xl"
+            className={`vault-modal-panel w-full max-w-sm overflow-hidden rounded-2xl border shadow-2xl ${
+              isActionClosing ? 'vault-modal-panel-exit' : ''
+            }`}
             style={{
               backgroundColor: 'var(--vault-surface-elevated)',
               borderColor: 'var(--vault-border)',
@@ -497,7 +519,7 @@ export function RoomSidebar({
               </span>
               <button
                 type="button"
-                onClick={() => setActionRoom(null)}
+                onClick={() => closeActionSheet()}
                 aria-label="Close actions"
                 className="vault-interactive rounded-lg p-1 hover:bg-white/10"
               >
@@ -511,8 +533,7 @@ export function RoomSidebar({
                   type="button"
                   onClick={() => {
                     const target = actionRoom;
-                    setActionRoom(null);
-                    setEditorState({ mode: 'create', parentRoom: target });
+                    closeActionSheet(() => setEditorState({ mode: 'create', parentRoom: target }));
                   }}
                   className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
                 >
@@ -524,8 +545,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => {
                   const target = actionRoom;
-                  setActionRoom(null);
-                  setEditorState({ mode: 'edit', room: target });
+                  closeActionSheet(() => setEditorState({ mode: 'edit', room: target }));
                 }}
                 className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
               >
@@ -536,8 +556,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => {
                   const target = actionRoom;
-                  setActionRoom(null);
-                  void updateRoom(target.id, { isPinned: !target.isPinned });
+                  closeActionSheet(() => void updateRoom(target.id, { isPinned: !target.isPinned }));
                 }}
                 className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
               >
@@ -548,8 +567,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => {
                   const target = actionRoom;
-                  setActionRoom(null);
-                  setMovingRoom(target);
+                  closeActionSheet(() => setMovingRoom(target));
                 }}
                 className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
               >
@@ -560,8 +578,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => {
                   const target = actionRoom;
-                  setActionRoom(null);
-                  void updateRoom(target.id, { isArchived: !target.isArchived });
+                  closeActionSheet(() => void updateRoom(target.id, { isArchived: !target.isArchived }));
                 }}
                 className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm hover:bg-white/5"
               >
@@ -572,8 +589,7 @@ export function RoomSidebar({
                 type="button"
                 onClick={() => {
                   const target = actionRoom;
-                  setActionRoom(null);
-                  setDeletingRoom(target);
+                  closeActionSheet(() => setDeletingRoom(target));
                 }}
                 className="vault-interactive flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm text-red-400 hover:bg-white/5"
               >

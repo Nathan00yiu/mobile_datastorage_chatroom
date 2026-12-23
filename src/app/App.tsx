@@ -62,12 +62,18 @@ export function App() {
   const mobileSidebarRef = useRef<HTMLDivElement>(null);
 
   const handleMobileBack = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
     if (activeRoom?.parentId) {
       selectRoom(activeRoom.parentId);
       return;
     }
     setMobileView('rooms');
+  };
+
+  const handleMobileRoomSelected = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setMobileView('stream');
   };
 
   const edgeSwipeHandlers = useEdgeSwipeBack({
@@ -187,20 +193,22 @@ export function App() {
       >
         <div
           ref={mobileSidebarRef}
-          className={`h-full w-full shrink-0 md:w-auto ${
-            mobileView === 'rooms' ? 'relative z-20 flex' : 'absolute inset-0 z-0 flex md:static md:z-auto'
+          aria-hidden={mobileView !== 'rooms'}
+          className={`vault-mobile-rooms absolute inset-0 z-0 flex h-full w-full shrink-0 md:relative md:inset-auto md:z-auto md:w-auto ${
+            mobileView === 'rooms' ? 'is-active' : 'is-covered pointer-events-none'
           }`}
         >
           <RoomSidebar
             onOpenThemeCustomizer={() => setIsAppThemeOpen(true)}
             onOpenSettings={() => setIsSettingsOpen(true)}
-            onRoomSelected={() => setMobileView('stream')}
+            onRoomSelected={handleMobileRoomSelected}
           />
         </div>
 
         <main
           ref={mobileStreamRef}
           {...edgeSwipeHandlers}
+          aria-hidden={mobileView !== 'stream'}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes('Files')) {
               e.preventDefault();
@@ -219,8 +227,8 @@ export function App() {
             if (files.length > 0) setDroppedFiles(files);
           }}
           style={{ backgroundColor: 'var(--vault-bg)' }}
-          className={`vault-mobile-stream relative z-10 min-h-0 min-w-0 flex-1 flex-col overflow-hidden shadow-2xl md:shadow-none ${
-            mobileView === 'stream' ? 'flex' : 'hidden md:flex'
+          className={`vault-mobile-stream absolute inset-0 z-10 flex min-h-0 min-w-0 flex-col overflow-hidden shadow-2xl md:relative md:inset-auto md:flex-1 md:shadow-none ${
+            mobileView === 'stream' ? 'is-active' : 'pointer-events-none'
           }`}
         >
           {isDraggingFiles && (

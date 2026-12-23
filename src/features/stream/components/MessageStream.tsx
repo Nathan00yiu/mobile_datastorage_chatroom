@@ -158,8 +158,10 @@ function EntryBubble({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onClick={handleBubbleClick}
-        className={`vault-message-bubble relative max-w-[82%] rounded-xl px-3.5 py-2 shadow-sm transition-[box-shadow,transform] md:max-w-[72%] ${
+        className={`vault-message-bubble relative max-w-[82%] rounded-xl px-3.5 py-2 shadow-sm transition-transform md:max-w-[72%] ${
           isContextFocused ? 'vault-message-bubble-focused' : ''
+        } ${entry.optimisticStatus === 'pending' ? 'vault-message-pop' : ''} ${
+          isContextFocused ? 'scale-[0.98]' : ''
         }`}
         style={{
           backgroundColor: 'var(--vault-bubble-out)',
@@ -374,8 +376,12 @@ export function MessageStream({
     entry: StreamEntry;
     left: number;
     top: number;
+    originX: number;
+    originY: number;
+    isClosing?: boolean;
   } | null>(null);
   const [copyToast, setCopyToast] = useState(false);
+  const [copyToastLeaving, setCopyToastLeaving] = useState(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const includeDescendants = useRoomsStore((s) => s.includeDescendants);
@@ -403,15 +409,20 @@ export function MessageStream({
   const activeTheme = themes.find((t) => t.id === activeThemeId);
   const showOriginBadges = Boolean(includeDescendants && activeRoom && activeRoom.depth < 3);
   const hasEntries = entries.length > 0;
+  const dismissContextMenu = useCallback(() => {
+    setContextMenu((current) =>
+      current && !current.isClosing ? { ...current, isClosing: true } : current,
+    );
+  }, []);
 
   useEffect(() => {
     if (!contextMenu) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setContextMenu(null);
+      if (event.key === 'Escape') dismissContextMenu();
     };
     window.addEventListener('keydown', dismissOnEscape);
     return () => window.removeEventListener('keydown', dismissOnEscape);
-  }, [contextMenu]);
+  }, [contextMenu, dismissContextMenu]);
 
   useEffect(() => {
     return () => {
@@ -542,7 +553,7 @@ export function MessageStream({
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    if (contextMenu) setContextMenu(null);
+    if (contextMenu) dismissContextMenu();
     if (!programmaticScrollRef.current) {
       const distanceFromBottom = el.scrollHeight - el.clientHeight - el.scrollTop;
       userScrolledUpRef.current = distanceFromBottom > 120;
@@ -564,17 +575,27 @@ export function MessageStream({
     );
     const preferredTop = rect.top >= menuHeight + 12 ? rect.top - menuHeight - 8 : rect.bottom + 8;
     const top = Math.min(Math.max(8, preferredTop), Math.max(8, viewportHeight - menuHeight - 8));
-    setContextMenu({ entry, left, top });
+    setContextMenu({
+      entry,
+      left,
+      top,
+      originX: rect.left + rect.width / 2 - left,
+      originY: rect.top + rect.height / 2 - top,
+    });
   };
 
   const handleMenuCopy = async () => {
     if (!contextMenu) return;
     const copied = await copyTextToClipboard(contextMenu.entry.content);
-    setContextMenu(null);
+    dismissContextMenu();
     if (!copied) return;
     setCopyToast(true);
+    setCopyToastLeaving(false);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setCopyToast(false), 1200);
+    toastTimerRef.current = setTimeout(() => {
+      setCopyToastLeaving(true);
+      toastTimerRef.current = setTimeout(() => setCopyToast(false), 180);
+    }, 1320);
   };
 
   if (isLoading && entries.length === 0) {
@@ -652,7 +673,7 @@ export function MessageStream({
                     isHighlighted={entry.id === highlightedEntryId}
                     isContextFocused={contextMenu?.entry.id === entry.id}
                     onLongPress={handleLongPress}
-                    onDismissContextMenu={() => setContextMenu(null)}
+                    onDismissContextMenu={dismissContextMenu}
                   />
                 </div>
               );
@@ -664,21 +685,29 @@ export function MessageStream({
       {contextMenu && (
         <>
           <div
-            className="vault-context-backdrop fixed inset-0 z-40"
+            className={`vault-context-backdrop fixed inset-0 z-40 ${
+              contextMenu.isClosing ? 'vault-context-backdrop-exit' : ''
+            }`}
             aria-hidden="true"
-            onClick={() => setContextMenu(null)}
+            onClick={dismissContextMenu}
           />
           <div
-            className="vault-context-menu fixed z-[60] w-56 rounded-2xl border p-1.5 shadow-2xl"
+            className={`vault-context-menu fixed z-[60] w-56 rounded-2xl border p-1.5 shadow-2xl ${
+              contextMenu.isClosing ? 'vault-context-menu-exit' : ''
+            }`}
             role="menu"
             aria-label="Message actions"
             style={{
               left: contextMenu.left,
               top: contextMenu.top,
+              transformOrigin: `${contextMenu.originX}px ${contextMenu.originY}px`,
               backgroundColor: 'var(--vault-surface-elevated)',
               borderColor: 'var(--vault-border)',
             }}
             onClick={(event) => event.stopPropagation()}
+            onAnimationEnd={() => {
+              if (contextMenu.isClosing) setContextMenu(null);
+            }}
           >
             <button
               type="button"
@@ -694,7 +723,7 @@ export function MessageStream({
               className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm active:bg-white/10"
               onClick={() => {
                 setEditingEntryId(contextMenu.entry.id);
-                setContextMenu(null);
+                dismissContextMenu();
               }}
             >
               <Pencil className="h-4 w-4" /> Edit
@@ -707,7 +736,7 @@ export function MessageStream({
                 void updateEntry(contextMenu.entry.id, {
                   isStarred: !contextMenu.entry.isStarred,
                 });
-                setContextMenu(null);
+                dismissContextMenu();
               }}
             >
               <Star className="h-4 w-4" fill={contextMenu.entry.isStarred ? 'currentColor' : 'none'} />
@@ -722,7 +751,7 @@ export function MessageStream({
                 void updateEntry(contextMenu.entry.id, {
                   isPinned: !contextMenu.entry.isPinned,
                 });
-                setContextMenu(null);
+                dismissContextMenu();
               }}
             >
               <Pin className="h-4 w-4" />
@@ -734,7 +763,7 @@ export function MessageStream({
               className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-red-400 active:bg-white/10"
               onClick={() => {
                 setDeletingEntry(contextMenu.entry);
-                setContextMenu(null);
+                dismissContextMenu();
               }}
             >
               <Trash2 className="h-4 w-4" /> Delete
@@ -744,7 +773,11 @@ export function MessageStream({
       )}
 
       {copyToast && (
-        <div className="vault-copy-toast fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium shadow-lg">
+        <div
+          className={`vault-copy-toast fixed left-1/2 z-[70] rounded-full px-4 py-2 text-sm font-medium shadow-lg ${
+            copyToastLeaving ? 'vault-copy-toast-exit' : ''
+          }`}
+        >
           Copied
         </div>
       )}

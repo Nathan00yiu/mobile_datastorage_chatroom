@@ -7,6 +7,7 @@ import { db } from '@/data/idb/db';
 import { useAuthStore } from '@/features/auth/store';
 import { useRoomsStore } from '@/features/rooms/store';
 import { useSearchStore } from '@/features/search/store';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 import { formatBytes } from '@/utils/formatters';
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -19,6 +20,7 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
+  const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
   const mode = useAuthStore((s) => s.mode);
   const googleConnected = useAuthStore((s) => s.googleConnected);
   const googleClientId = useAuthStore((s) => s.googleClientId);
@@ -120,14 +122,18 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="vault-settings-title"
-      onClick={onClose}
+      onClick={dismiss}
     >
       <div
-        className="vault-scroll-pane max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 shadow-2xl"
+        className={`vault-modal-panel vault-scroll-pane max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -141,7 +147,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label="Close settings"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >

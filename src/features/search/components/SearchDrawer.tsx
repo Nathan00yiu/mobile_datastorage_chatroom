@@ -49,7 +49,7 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
 
   return (
     <aside
-      className="vault-chrome fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l shadow-2xl md:static md:w-84 md:shadow-none"
+      className="vault-drawer-enter vault-chrome fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l shadow-2xl md:static md:w-84 md:shadow-none"
       style={{
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',

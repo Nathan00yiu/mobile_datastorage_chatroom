@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ThemeTokens } from '@/domain/models/theme';
 import { applyThemeTokensToRoot, useThemeStore } from '@/features/theme/store';
 import { getContrastRatio, getWcagGrade } from '@/utils/contrast';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 const COLOR_FIELDS: Array<{ key: keyof ThemeTokens; label: string }> = [
   { key: 'accent', label: 'Accent' },
@@ -18,6 +19,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
   const activeThemeId = useThemeStore((s) => s.activeThemeId);
   const setActiveTheme = useThemeStore((s) => s.setActiveTheme);
   const saveCustomTheme = useThemeStore((s) => s.saveCustomTheme);
+  const { isDismissing, dismiss } = useAnimatedDismiss(onClose);
 
   const activeTheme = themes.find((t) => t.id === activeThemeId) ?? themes[0]!;
   const [draftTokens, setDraftTokens] = useState<ThemeTokens>(activeTheme.tokens);
@@ -55,13 +57,17 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="theme-customizer-title"
     >
       <div
-        className="w-full max-w-lg rounded-2xl border p-5 shadow-xl"
+        className={`vault-modal-panel w-full max-w-lg rounded-2xl border p-5 shadow-xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -79,7 +85,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => {
               applyThemeTokensToRoot(activeTheme.tokens);
-              onClose();
+              dismiss();
             }}
             aria-label="Close theme customizer"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
@@ -173,7 +179,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => {
               applyThemeTokensToRoot(activeTheme.tokens);
-              onClose();
+              dismiss();
             }}
             className="vault-interactive min-h-11 rounded-lg px-3.5 text-xs font-medium"
             style={{ color: 'var(--vault-text-muted)' }}

@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
+import { useAnimatedDismiss } from '@/utils/useAnimatedDismiss';
 
 interface ConfirmDialogProps {
   title: string;
@@ -19,16 +20,21 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { isDismissing, dismiss } = useAnimatedDismiss(onCancel);
   return (
     <div
-      className="vault-chrome fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`vault-modal-backdrop vault-chrome fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 ${
+        isDismissing ? 'vault-modal-backdrop-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      onClick={onCancel}
+      onClick={dismiss}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border p-5 shadow-2xl"
+        className={`vault-modal-panel w-full max-w-sm rounded-2xl border p-5 shadow-2xl ${
+          isDismissing ? 'vault-modal-panel-exit' : ''
+        }`}
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -48,7 +54,7 @@ export function ConfirmDialog({
           </div>
           <button
             type="button"
-            onClick={onCancel}
+            onClick={dismiss}
             aria-label="Close confirmation"
             className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >
@@ -63,7 +69,7 @@ export function ConfirmDialog({
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={dismiss}
             className="vault-interactive min-h-11 rounded-lg border px-4 text-xs font-medium hover:bg-white/5"
             style={{
               borderColor: 'var(--vault-border)',
