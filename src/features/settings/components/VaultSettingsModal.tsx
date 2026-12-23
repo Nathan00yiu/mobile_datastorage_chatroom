@@ -24,6 +24,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
   const mode = useAuthStore((s) => s.mode);
   const googleConnected = useAuthStore((s) => s.googleConnected);
   const googleClientId = useAuthStore((s) => s.googleClientId);
+  const authError = useAuthStore((s) => s.error);
   const lastSyncedAt = useAuthStore((s) => s.lastSyncedAt);
   const isSyncing = useAuthStore((s) => s.isSyncing);
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
@@ -41,7 +42,9 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
     tone: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [showCustomClientId, setShowCustomClientId] = useState(false);
   const [clientIdInput, setClientIdInput] = useState(googleClientId);
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -258,23 +261,62 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
             </div>
 
             {!googleConnected ? (
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  value={clientIdInput}
-                  onChange={(e) => setClientIdInput(e.target.value)}
-                  placeholder="OAuth Client ID (xxxx.apps.googleusercontent.com)"
-                  aria-label="Google OAuth Client ID"
-                  className="vault-selectable-text min-h-11 w-full rounded-xl bg-black/25 px-3 py-2 text-xs outline-none"
-                />
+              <div className="space-y-2.5">
+                {authError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border px-3 py-2 text-xs"
+                    style={{
+                      backgroundColor: 'var(--vault-danger-soft)',
+                      borderColor: 'var(--vault-danger)',
+                      color: 'var(--vault-text-primary)',
+                    }}
+                  >
+                    {authError}
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={() => void signInWithGoogle(clientIdInput)}
-                  className="vault-interactive min-h-11 w-full rounded-lg px-3 py-2 text-xs font-semibold text-white"
+                  disabled={isConnectingGoogle}
+                  onClick={async () => {
+                    if (isConnectingGoogle) return;
+                    setIsConnectingGoogle(true);
+                    const ok = await signInWithGoogle(
+                      showCustomClientId ? clientIdInput : undefined,
+                    );
+                    setIsConnectingGoogle(false);
+                    if (ok) {
+                      setStatusNotice({
+                        tone: 'success',
+                        text: 'Signed in with Google Drive.',
+                      });
+                    }
+                  }}
+                  className="vault-interactive min-h-11 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   style={{ backgroundColor: 'var(--vault-accent)' }}
                 >
-                  Connect Google Drive (appDataFolder)
+                  {isConnectingGoogle
+                    ? 'Connecting to Google...'
+                    : 'Sign in with Google (Drive Sync)'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomClientId((v) => !v)}
+                  className="vault-interactive text-[11px] hover:underline"
+                  style={{ color: 'var(--vault-text-muted)' }}
+                >
+                  {showCustomClientId ? 'Hide custom OAuth Client ID' : 'Use custom OAuth Client ID (advanced)'}
+                </button>
+                {showCustomClientId && (
+                  <input
+                    type="text"
+                    value={clientIdInput}
+                    onChange={(e) => setClientIdInput(e.target.value)}
+                    placeholder="OAuth Client ID (xxxx.apps.googleusercontent.com)"
+                    aria-label="Google OAuth Client ID"
+                    className="vault-selectable-text min-h-11 w-full rounded-xl bg-black/25 px-3 py-2 text-xs outline-none"
+                  />
+                )}
               </div>
             ) : (
               <div className="flex gap-2">

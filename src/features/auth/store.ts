@@ -34,46 +34,54 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   mode: 'unset',
   googleConnected: false,
   googleToken: null,
-  googleClientId: '',
+  googleClientId: getGoogleClientId(),
   lastSyncedAt: null,
   isSyncing: false,
   error: null,
 
   loadAuth: () => {
-    const savedMode = localStorage.getItem(MODE_STORAGE_KEY) as VaultMode | null;
-    const savedSync = localStorage.getItem(LAST_SYNC_KEY);
+    let savedMode: VaultMode | null = null;
+    let savedSync: string | null = null;
+    try {
+      savedMode = localStorage.getItem(MODE_STORAGE_KEY) as VaultMode | null;
+      savedSync = localStorage.getItem(LAST_SYNC_KEY);
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    const parsedSync = savedSync ? Number(savedSync) : null;
     const clientId = getGoogleClientId();
     set({
       mode: savedMode === 'local-only' || savedMode === 'google-drive' ? savedMode : 'unset',
       googleClientId: clientId,
-      lastSyncedAt: savedSync ? Number(savedSync) : null,
+      lastSyncedAt: parsedSync !== null && Number.isFinite(parsedSync) ? parsedSync : null,
     });
   },
 
   chooseLocalOnly: () => {
-    localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    } catch {
+      // Ignore storage errors
+    }
     set({ mode: 'local-only', error: null });
   },
 
   signInWithGoogle: async (clientIdOverride) => {
-    const clientId = (clientIdOverride ?? get().googleClientId).trim();
-    if (!clientId) {
-      set({
-        error:
-          'A Google OAuth Client ID is required. Set VITE_GOOGLE_CLIENT_ID or enter one below.',
-      });
-      return false;
-    }
+    const clientId = (clientIdOverride ?? get().googleClientId ?? getGoogleClientId()).trim() || getGoogleClientId();
 
-    if (clientIdOverride) {
-      setGoogleClientId(clientId);
+    if (clientIdOverride !== undefined) {
+      setGoogleClientId(clientIdOverride);
     }
 
     set({ error: null });
     try {
-      const { accessToken, expiresAt } = await requestGoogleAccessToken(clientId, 'consent');
+      const { accessToken, expiresAt } = await requestGoogleAccessToken(clientId, 'select_account');
       googleDriveSyncAdapter.setSession(accessToken, expiresAt);
-      localStorage.setItem(MODE_STORAGE_KEY, 'google-drive');
+      try {
+        localStorage.setItem(MODE_STORAGE_KEY, 'google-drive');
+      } catch {
+        // Ignore storage errors
+      }
       set({
         mode: 'google-drive',
         googleConnected: true,
@@ -96,7 +104,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await revokeGoogleToken(token);
     }
     googleDriveSyncAdapter.setSession(null, 0);
-    localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, 'local-only');
+    } catch {
+      // Ignore storage errors
+    }
     set({
       mode: 'local-only',
       googleConnected: false,
@@ -106,7 +118,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setLastSyncedAt: (ts) => {
-    localStorage.setItem(LAST_SYNC_KEY, String(ts));
+    try {
+      localStorage.setItem(LAST_SYNC_KEY, String(ts));
+    } catch {
+      // Ignore storage errors
+    }
     set({ lastSyncedAt: ts });
   },
 

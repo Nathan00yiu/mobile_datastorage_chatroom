@@ -3,22 +3,16 @@ import { useState } from 'react';
 import { useAuthStore } from '@/features/auth/store';
 
 export function StartScreen() {
-  const googleClientId = useAuthStore((s) => s.googleClientId);
   const error = useAuthStore((s) => s.error);
   const chooseLocalOnly = useAuthStore((s) => s.chooseLocalOnly);
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
 
-  const [showClientInput, setShowClientInput] = useState(false);
-  const [clientIdDraft, setClientIdDraft] = useState(googleClientId);
   const [isConnecting, setIsConnecting] = useState(false);
 
   const handleGoogleSignIn = async () => {
-    if (!clientIdDraft.trim()) {
-      setShowClientInput(true);
-      return;
-    }
+    if (isConnecting) return;
     setIsConnecting(true);
-    await signInWithGoogle(clientIdDraft);
+    await signInWithGoogle();
     setIsConnecting(false);
   };
 
@@ -49,7 +43,15 @@ export function StartScreen() {
         </div>
 
         {error && (
-          <div className="mb-4 rounded-xl bg-red-500/15 px-3.5 py-2.5 text-xs text-red-400">
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border px-3.5 py-2.5 text-xs"
+            style={{
+              backgroundColor: 'var(--vault-danger-soft)',
+              borderColor: 'var(--vault-danger)',
+              color: 'var(--vault-text-primary)',
+            }}
+          >
             {error}
           </div>
         )}
@@ -58,40 +60,13 @@ export function StartScreen() {
           <button
             type="button"
             disabled={isConnecting}
-            onClick={handleGoogleSignIn}
+            onClick={() => void handleGoogleSignIn()}
             className="vault-interactive flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             style={{ backgroundColor: 'var(--vault-accent)' }}
           >
             <Cloud className="h-4 w-4" />
             <span>{isConnecting ? 'Connecting to Google...' : 'Sign in with Google'}</span>
           </button>
-
-          {showClientInput && (
-            <div
-              className="space-y-2 rounded-xl border p-3"
-              style={{
-                borderColor: 'var(--vault-border)',
-                backgroundColor: 'var(--vault-surface-elevated)',
-              }}
-            >
-              <label
-                htmlFor="google-client-id"
-                className="block text-[11px] font-medium"
-                style={{ color: 'var(--vault-text-muted)' }}
-              >
-                Google OAuth Client ID (uses private drive.appdata scope)
-              </label>
-              <input
-                id="google-client-id"
-                type="text"
-                value={clientIdDraft}
-                onChange={(e) => setClientIdDraft(e.target.value)}
-                placeholder="xxxx.apps.googleusercontent.com"
-                className="vault-selectable-text w-full rounded-lg bg-black/25 px-3 py-2 text-xs outline-none"
-                style={{ color: 'var(--vault-text-primary)' }}
-              />
-            </div>
-          )}
 
           <button
             type="button"
@@ -117,8 +92,8 @@ export function StartScreen() {
         >
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--vault-accent)' }} />
           <span>
-            Local-Only requires zero accounts or network. You can connect Google Drive later in
-            Settings using the least-privilege appDataFolder scope.
+            Local-Only requires zero accounts or network. You can connect Google Drive anytime in
+            Settings using the private appDataFolder scope.
           </span>
         </div>
       </div>

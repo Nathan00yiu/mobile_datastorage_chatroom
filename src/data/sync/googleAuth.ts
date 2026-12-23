@@ -4,6 +4,8 @@
  */
 
 export const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+export const DEFAULT_GOOGLE_CLIENT_ID =
+  '253711607040-gncrvffpcdl0qqlc2gj3e557oaof1g55.apps.googleusercontent.com';
 const CLIENT_ID_STORAGE_KEY = 'self_chat_vault_google_client_id';
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
@@ -39,15 +41,25 @@ let gisLoadPromise: Promise<void> | null = null;
 export function getGoogleClientId(): string {
   const envId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   if (envId && envId.trim()) return envId.trim();
-  return localStorage.getItem(CLIENT_ID_STORAGE_KEY)?.trim() ?? '';
+  try {
+    const saved = localStorage.getItem(CLIENT_ID_STORAGE_KEY)?.trim();
+    if (saved) return saved;
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  return DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 export function setGoogleClientId(clientId: string): void {
   const trimmed = clientId.trim();
-  if (trimmed) {
-    localStorage.setItem(CLIENT_ID_STORAGE_KEY, trimmed);
-  } else {
-    localStorage.removeItem(CLIENT_ID_STORAGE_KEY);
+  try {
+    if (trimmed && trimmed !== DEFAULT_GOOGLE_CLIENT_ID) {
+      localStorage.setItem(CLIENT_ID_STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(CLIENT_ID_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
   }
 }
 
@@ -73,7 +85,7 @@ export function loadGisScript(): Promise<void> {
 
 export async function requestGoogleAccessToken(
   clientId: string,
-  prompt: '' | 'consent' = 'consent',
+  prompt: '' | 'consent' | 'select_account' = 'select_account',
 ): Promise<{ accessToken: string; expiresAt: number }> {
   await loadGisScript();
   const oauth2 = window.google?.accounts?.oauth2;
