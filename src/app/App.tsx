@@ -44,6 +44,9 @@ export function App() {
   const closeSearch = useSearchStore((s) => s.closeSearch);
 
   const [mobileView, setMobileView] = useState<'rooms' | 'stream'>('rooms');
+  const [isMobileLayout, setIsMobileLayout] = useState(() =>
+    window.matchMedia('(max-width: 767px)').matches,
+  );
   const [viewport, setViewport] = useState<{
     height: number;
     offsetTop: number;
@@ -89,6 +92,14 @@ export function App() {
     void loadRooms();
     void hydrateSearch();
   }, [loadAuth, loadTheme, loadRooms, hydrateSearch]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const updateLayout = () => setIsMobileLayout(mediaQuery.matches);
+    updateLayout();
+    mediaQuery.addEventListener('change', updateLayout);
+    return () => mediaQuery.removeEventListener('change', updateLayout);
+  }, []);
 
   // Keep the app shell aligned with Safari's visible viewport while the keyboard animates.
   useEffect(() => {
@@ -193,7 +204,8 @@ export function App() {
       >
         <div
           ref={mobileSidebarRef}
-          aria-hidden={mobileView !== 'rooms'}
+          aria-hidden={isMobileLayout && mobileView !== 'rooms'}
+          inert={isMobileLayout && mobileView !== 'rooms'}
           className={`vault-mobile-rooms absolute inset-0 z-0 flex h-full w-full shrink-0 md:relative md:inset-auto md:z-auto md:w-auto ${
             mobileView === 'rooms' ? 'is-active' : 'is-covered pointer-events-none'
           }`}
@@ -208,7 +220,8 @@ export function App() {
         <main
           ref={mobileStreamRef}
           {...edgeSwipeHandlers}
-          aria-hidden={mobileView !== 'stream'}
+          aria-hidden={isMobileLayout && mobileView !== 'stream'}
+          inert={isMobileLayout && mobileView !== 'stream'}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes('Files')) {
               e.preventDefault();
