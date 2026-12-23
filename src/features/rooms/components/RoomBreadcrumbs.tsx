@@ -35,7 +35,7 @@ export function RoomBreadcrumbs({
         <button
           type="button"
           onClick={onBackMobile}
-          aria-label={activeRoom?.parentId ? 'Back to parent room' : 'Back to rooms'}
+          aria-label="Back to rooms"
           className="vault-interactive mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 md:hidden"
           style={{ color: 'var(--vault-text-primary)' }}
         >

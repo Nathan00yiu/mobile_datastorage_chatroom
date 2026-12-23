@@ -66,11 +66,6 @@ export function App() {
 
   const handleMobileBack = () => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
-    if (activeRoom?.parentId) {
-      selectRoom(activeRoom.parentId);
-      return;
-    }
     setMobileView('rooms');
   };
 
