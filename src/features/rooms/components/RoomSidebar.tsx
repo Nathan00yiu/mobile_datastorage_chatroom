@@ -174,7 +174,7 @@ function FlatRoomRow({
                   e.stopPropagation();
                   onToggleExpand(room.id);
                 }}
-                className="vault-interactive -ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded hover:bg-white/10"
+                className="vault-interactive -ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded hover:bg-white/10"
                 style={{ color: 'var(--vault-text-muted)' }}
               >
                 {isExpanded ? (
@@ -336,7 +336,7 @@ export function RoomSidebar({
               type="button"
               onClick={() => setShowTopMenu((v) => !v)}
               aria-label="More options"
-              className="vault-interactive flex h-9 w-9 items-center justify-center rounded-full"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded-full"
               style={{
                 backgroundColor: 'var(--vault-surface-elevated)',
                 color: 'var(--vault-text-primary)',
@@ -384,7 +384,7 @@ export function RoomSidebar({
             type="button"
             onClick={() => setEditorState({ mode: 'create', parentRoom: null })}
             aria-label="New chat room"
-            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-full text-black"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-full text-black"
             style={{ backgroundColor: 'var(--vault-accent)' }}
           >
             <Plus className="h-5 w-5 stroke-[2.5]" />
@@ -412,7 +412,7 @@ export function RoomSidebar({
               type="search"
               value={roomSearch}
               onChange={(e) => setRoomSearch(e.target.value)}
-              placeholder="Search"
+              placeholder="Search chats"
               aria-label="Search chat rooms"
               className="vault-selectable-text min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--vault-text-muted)]"
               style={{ color: 'var(--vault-text-primary)' }}
@@ -429,7 +429,7 @@ export function RoomSidebar({
                 key={chip.id}
                 type="button"
                 onClick={() => setFilterChip(chip.id)}
-                className="vault-interactive shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors"
+                className="vault-interactive min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors active:scale-[0.98]"
                 style={{
                   backgroundColor: active ? '#0F3D2E' : 'var(--vault-surface-elevated)',
                   color: active ? 'var(--vault-accent)' : 'var(--vault-text-muted)',
@@ -591,6 +591,7 @@ export function RoomSidebar({
           room={editorState.mode === 'edit' ? editorState.room : undefined}
           parentRoom={editorState.mode === 'create' ? editorState.parentRoom : undefined}
           onClose={() => setEditorState(null)}
+          onCreated={onRoomSelected}
         />
       )}
 

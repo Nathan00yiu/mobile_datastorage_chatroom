@@ -67,7 +67,7 @@ export function MoveRoomModal({ room, onClose }: MoveRoomModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>

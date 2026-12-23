@@ -71,7 +71,7 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
           type="button"
           onClick={closeSearch}
           aria-label="Close search"
-          className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+          className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
         >
           <X className="h-4 w-4" />
         </button>
@@ -84,7 +84,7 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search text or #tags..."
-          className="vault-selectable-text w-full rounded-lg px-3 py-2 text-sm outline-none"
+          className="vault-selectable-text min-h-11 w-full rounded-lg px-3 py-2 text-sm outline-none"
           style={{
             backgroundColor: 'var(--vault-surface-elevated)',
             color: 'var(--vault-text-primary)',
@@ -96,7 +96,7 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
               key={s.id}
               type="button"
               onClick={() => setScope(s.id)}
-              className="vault-interactive flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+              className="vault-interactive min-h-11 min-w-11 flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
               style={{
                 backgroundColor:
                   scope === s.id ? 'var(--vault-accent)' : 'var(--vault-surface-elevated)',
@@ -127,7 +127,7 @@ export function SearchDrawer({ onJumpToEntry }: { onJumpToEntry: (roomId: string
               key={hit.id}
               type="button"
               onClick={() => onJumpToEntry(hit.roomId, hit.id)}
-              className="vault-interactive block w-full rounded-xl border p-2.5 text-left transition-colors hover:bg-white/5"
+              className="vault-interactive block min-h-11 w-full rounded-xl border p-2.5 text-left transition-colors hover:bg-white/5"
               style={{
                 borderColor: 'var(--vault-border)',
                 backgroundColor: 'var(--vault-surface-elevated)',

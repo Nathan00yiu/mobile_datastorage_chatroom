@@ -27,9 +27,10 @@ interface RoomEditorModalProps {
   room?: Room;
   parentRoom?: Room | null;
   onClose: () => void;
+  onCreated?: () => void;
 }
 
-export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorModalProps) {
+export function RoomEditorModal({ mode, room, parentRoom, onClose, onCreated }: RoomEditorModalProps) {
   const createRoom = useRoomsStore((s) => s.createRoom);
   const updateRoom = useRoomsStore((s) => s.updateRoom);
 
@@ -63,6 +64,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
           icon: trimmedIcon,
           description: description.trim(),
         });
+        onCreated?.();
       }
       onClose();
     } catch (err) {
@@ -76,7 +78,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border p-5 shadow-2xl"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -103,7 +105,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
             type="button"
             onClick={onClose}
             aria-label="Close room editor"
-            className="vault-interactive rounded-lg p-1.5 hover:opacity-80"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:opacity-80"
           >
             <X className="h-4 w-4" />
           </button>
@@ -121,20 +123,20 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
                 maxLength={8}
                 onChange={(e) => setIcon(e.target.value)}
                 aria-label="Custom icon"
-                className="w-14 rounded-lg px-2 py-1 text-center text-base outline-none"
+                className="min-h-11 w-14 rounded-lg px-2 py-2 text-center text-base outline-none"
                 style={{
                   backgroundColor: 'var(--vault-surface-elevated)',
                   color: 'var(--vault-text-primary)',
                 }}
               />
             </div>
-            <div className="grid grid-cols-8 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5">
               {EMOJI_PRESETS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
                   onClick={() => setIcon(emoji)}
-                  className="vault-interactive flex h-9 items-center justify-center rounded-lg text-lg transition-colors"
+                  className="vault-interactive flex h-11 items-center justify-center rounded-lg text-lg transition-colors active:scale-95"
                   style={{
                     backgroundColor:
                       icon === emoji ? 'var(--vault-accent)' : 'var(--vault-surface-elevated)',
@@ -165,7 +167,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
                 setName(e.target.value);
               }}
               placeholder="e.g. Project Ideas"
-              className="w-full rounded-xl px-3.5 py-2 text-sm outline-none"
+              className="min-h-11 w-full rounded-xl px-3.5 py-2 text-sm outline-none"
               style={{
                 backgroundColor: 'var(--vault-surface-elevated)',
                 color: 'var(--vault-text-primary)',
@@ -188,7 +190,7 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What is this room for?"
-              className="w-full rounded-xl px-3.5 py-2 text-sm outline-none"
+              className="min-h-11 w-full rounded-xl px-3.5 py-2 text-sm outline-none"
               style={{
                 backgroundColor: 'var(--vault-surface-elevated)',
                 color: 'var(--vault-text-primary)',
@@ -202,14 +204,14 @@ export function RoomEditorModal({ mode, room, parentRoom, onClose }: RoomEditorM
             <button
               type="button"
               onClick={onClose}
-              className="vault-interactive rounded-xl px-3.5 py-2 text-xs font-medium"
+              className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium"
               style={{ color: 'var(--vault-text-muted)' }}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="vault-interactive rounded-xl px-4 py-2 text-xs font-semibold text-white"
+              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white"
               style={{ backgroundColor: 'var(--vault-accent)' }}
             >
               {mode === 'edit' ? 'Save Changes' : 'Create Room'}

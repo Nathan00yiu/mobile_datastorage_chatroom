@@ -36,7 +36,7 @@ export function RoomBreadcrumbs({
           type="button"
           onClick={onBackMobile}
           aria-label={activeRoom?.parentId ? 'Back to parent room' : 'Back to rooms'}
-          className="vault-interactive mr-1 flex h-11 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 md:hidden"
+          className="vault-interactive mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 md:hidden"
           style={{ color: 'var(--vault-text-primary)' }}
         >
           <ArrowLeft className="h-5 w-5" />
@@ -58,7 +58,7 @@ export function RoomBreadcrumbs({
                 <button
                   type="button"
                   onClick={() => selectRoom(crumb.id)}
-                  className="vault-interactive flex min-h-[36px] items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-white/5"
+                  className="vault-interactive flex min-h-11 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-white/5"
                   style={{
                     fontWeight: isLast ? 600 : 400,
                     color: isLast ? 'var(--vault-text-primary)' : 'var(--vault-text-muted)',
@@ -81,7 +81,7 @@ export function RoomBreadcrumbs({
               onClick={() => onEditActiveRoom(activeRoom)}
               aria-label="Edit room name and icon"
               title="Edit room name & icon"
-              className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
               style={{ color: 'var(--vault-text-muted)' }}
             >
               <Pencil className="h-4 w-4" />
@@ -93,7 +93,7 @@ export function RoomBreadcrumbs({
                 onClick={() => onCreateSubRoom(activeRoom)}
                 aria-label="Create sub-room"
                 title="New sub-room"
-                className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+                className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
                 style={{ color: 'var(--vault-text-muted)' }}
               >
                 <FolderPlus className="h-4 w-4" />
@@ -105,7 +105,7 @@ export function RoomBreadcrumbs({
               onClick={onOpenWallpaper}
               aria-label="Room background and theme"
               title="Room background & theme"
-              className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
               style={{ color: 'var(--vault-text-muted)' }}
             >
               <Palette className="h-4 w-4" />
@@ -116,9 +116,9 @@ export function RoomBreadcrumbs({
         <button
           type="button"
           onClick={onOpenSearch}
-          aria-label="Search vault"
-          title="Search vault (Cmd/Ctrl+K)"
-          className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+          aria-label="Search saved notes"
+          title="Find a saved note (Cmd/Ctrl+K)"
+          className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           style={{ color: 'var(--vault-text-muted)' }}
         >
           <Search className="h-4 w-4" />

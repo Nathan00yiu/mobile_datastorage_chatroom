@@ -35,6 +35,39 @@ interface StreamState {
 }
 
 const PAGE_SIZE = 50;
+let streamRequestId = 0;
+
+function matchesFilter(entry: StreamEntry, filter: StreamFilter): boolean {
+  if (filter === 'code') return entry.type === 'code';
+  if (filter === 'media') return entry.type === 'media';
+  if (filter === 'starred') return entry.isStarred;
+  return true;
+}
+
+function mergeStreamResults(
+  items: Entry[],
+  startingEntries: StreamEntry[],
+  currentEntries: StreamEntry[],
+  roomIds: string[],
+  filter: StreamFilter,
+): StreamEntry[] {
+  const roomIdSet = new Set(roomIds);
+  const startingById = new Map(startingEntries.map((entry) => [entry.id, entry]));
+  const currentById = new Map(currentEntries.map((entry) => [entry.id, entry]));
+  const merged = new Map<string, StreamEntry>(items.map((entry) => [entry.id, entry]));
+
+  for (const entry of currentEntries) {
+    if (startingById.get(entry.id) === entry || !roomIdSet.has(entry.roomId)) continue;
+    if (matchesFilter(entry, filter)) merged.set(entry.id, entry);
+    else merged.delete(entry.id);
+  }
+
+  for (const entry of startingEntries) {
+    if (!currentById.has(entry.id)) merged.delete(entry.id);
+  }
+
+  return [...merged.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
 
 export const useStreamStore = create<StreamState>((set, get) => ({
   entries: [],
@@ -45,12 +78,14 @@ export const useStreamStore = create<StreamState>((set, get) => ({
   error: null,
 
   loadStream: async (roomIds, filter) => {
+    const requestId = ++streamRequestId;
     const activeFilter = filter ?? get().filter;
     if (roomIds.length === 0) {
       set({ entries: [], hasMore: false, isLoading: false });
       return;
     }
 
+    const startingEntries = get().entries;
     set({ isLoading: true, error: null });
     try {
       const res = await getRepositories().entries.queryStream({
@@ -58,12 +93,21 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         limit: PAGE_SIZE,
         filter: activeFilter,
       });
+      if (requestId !== streamRequestId) return;
+
       set({
-        entries: res.items,
+        entries: mergeStreamResults(
+          res.items,
+          startingEntries,
+          get().entries,
+          roomIds,
+          activeFilter,
+        ),
         hasMore: res.hasMore,
         isLoading: false,
       });
     } catch (err) {
+      if (requestId !== streamRequestId) return;
       set({
         isLoading: false,
         error: err instanceof Error ? err.message : 'Failed to load messages',
@@ -78,6 +122,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     const oldest = entries[0];
     if (!oldest) return;
 
+    const requestId = streamRequestId;
     set({ isLoading: true });
     try {
       const res = await getRepositories().entries.queryStream({
@@ -86,12 +131,23 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         limit: PAGE_SIZE,
         filter,
       });
+      if (requestId !== streamRequestId) return;
+
+      const currentEntries = get().entries;
+      const currentIds = new Set(currentEntries.map((entry) => entry.id));
+      const merged = new Map<string, StreamEntry>(
+        [...res.items, ...currentEntries].map((entry) => [entry.id, entry]),
+      );
+      for (const entry of entries) {
+        if (!currentIds.has(entry.id)) merged.delete(entry.id);
+      }
       set({
-        entries: [...res.items, ...get().entries],
+        entries: [...merged.values()].sort((a, b) => a.createdAt - b.createdAt),
         hasMore: res.hasMore,
         isLoading: false,
       });
     } catch (err) {
+      if (requestId !== streamRequestId) return;
       set({
         isLoading: false,
         error: err instanceof Error ? err.message : 'Failed to load older messages',

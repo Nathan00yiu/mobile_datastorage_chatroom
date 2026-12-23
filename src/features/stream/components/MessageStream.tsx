@@ -1,6 +1,14 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, Copy, ExternalLink, Pencil, Pin, Star, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { Check, Copy, ExternalLink, MessageCircle, Pencil, Pin, Star, Trash2 } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRoomsStore } from '@/features/rooms/store';
 import { useStreamStore, type StreamEntry } from '@/features/stream/store';
@@ -183,7 +191,7 @@ function EntryBubble({
               type="button"
               onClick={handleCopy}
               aria-label="Copy entry"
-              className="vault-interactive rounded p-1 hover:bg-black/20"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -191,7 +199,7 @@ function EntryBubble({
               type="button"
               onClick={() => updateEntry(entry.id, { isStarred: !entry.isStarred })}
               aria-label={entry.isStarred ? 'Unstar entry' : 'Star entry'}
-              className="vault-interactive rounded p-1 hover:bg-black/20"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
               style={{ color: entry.isStarred ? '#facc15' : undefined }}
             >
               <Star className="h-3.5 w-3.5" fill={entry.isStarred ? 'currentColor' : 'none'} />
@@ -203,7 +211,7 @@ function EntryBubble({
                 setEditingEntryId(entry.id);
               }}
               aria-label="Edit entry"
-              className="vault-interactive rounded p-1 hover:bg-black/20"
+              className="vault-interactive flex h-11 w-11 items-center justify-center rounded p-1 hover:bg-black/20"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -223,7 +231,7 @@ function EntryBubble({
               <button
                 type="button"
                 onClick={() => setEditingEntryId(null)}
-                className="vault-interactive rounded px-2 py-1 text-xs"
+                className="vault-interactive min-h-11 min-w-11 rounded px-3 py-1 text-xs"
                 style={{ color: 'var(--vault-text-muted)' }}
               >
                 Cancel
@@ -231,7 +239,7 @@ function EntryBubble({
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="vault-interactive rounded px-2.5 py-1 text-xs font-medium text-white"
+                className="vault-interactive min-h-11 min-w-11 rounded px-3 py-1 text-xs font-medium text-white"
                 style={{ backgroundColor: 'var(--vault-accent)' }}
               >
                 Save
@@ -265,12 +273,12 @@ function EntryBubble({
                   value={linkTitleDraft}
                   onChange={(e) => setLinkTitleDraft(e.target.value)}
                   placeholder="Custom link title..."
-                  className="flex-1 rounded bg-black/20 px-2 py-1 text-xs outline-none"
+                  className="min-h-11 flex-1 rounded bg-black/20 px-2 py-1 text-xs outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleSaveLinkTitle}
-                  className="vault-interactive rounded px-2 py-1 text-xs font-medium text-white"
+                  className="vault-interactive min-h-11 min-w-11 rounded px-3 py-1 text-xs font-medium text-white"
                   style={{ backgroundColor: 'var(--vault-accent)' }}
                 >
                   Save
@@ -283,7 +291,7 @@ function EntryBubble({
                   setLinkTitleDraft(entry.linkMeta?.title ?? '');
                   setEditingLinkTitle(true);
                 }}
-                className="vault-interactive text-[11px] hover:underline"
+                className="vault-interactive min-h-11 text-[11px] hover:underline"
                 style={{ color: 'var(--vault-text-muted)' }}
               >
                 Edit link title
@@ -355,6 +363,7 @@ export function MessageStream({
   const entries = useStreamStore((s) => s.entries);
   const hasMore = useStreamStore((s) => s.hasMore);
   const isLoading = useStreamStore((s) => s.isLoading);
+  const filter = useStreamStore((s) => s.filter);
   const loadOlder = useStreamStore((s) => s.loadOlder);
   const deleteEntry = useStreamStore((s) => s.deleteEntry);
   const updateEntry = useStreamStore((s) => s.updateEntry);
@@ -376,12 +385,24 @@ export function MessageStream({
   const activeThemeId = useThemeStore((s) => s.activeThemeId);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const prevLengthRef = useRef(0);
   const prevScrollHeightRef = useRef(0);
+  const streamKey = `${activeRoomId ?? ''}:${queryRoomIds.join(',')}:${filter}`;
+  const previousStreamKeyRef = useRef(streamKey);
+  const pendingInitialScrollRef = useRef(true);
+  const sawStreamLoadingRef = useRef(entries.length > 0 && !isLoading);
+  const previousEntriesRef = useRef<{
+    streamKey: string;
+    firstId?: string;
+    lastId?: string;
+    length: number;
+  }>({ streamKey, length: 0 });
+  const userScrolledUpRef = useRef(false);
+  const programmaticScrollRef = useRef(false);
 
   const activeRoom = activeRoomId ? roomsById.get(activeRoomId) : undefined;
   const activeTheme = themes.find((t) => t.id === activeThemeId);
   const showOriginBadges = Boolean(includeDescendants && activeRoom && activeRoom.depth < 3);
+  const hasEntries = entries.length > 0;
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -423,28 +444,91 @@ export function MessageStream({
     getItemKey: (index) => entries[index]?.id ?? index,
   });
 
-  // Scroll to bottom on room switch / new message, or preserve position on prepend
-  useLayoutEffect(() => {
+  const scrollToLatest = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
 
-    const prevLen = prevLengthRef.current;
-    const nextLen = entries.length;
+    programmaticScrollRef.current = true;
+    userScrolledUpRef.current = false;
+    el.scrollTop = el.scrollHeight;
 
-    if (nextLen > prevLen && prevLen > 0 && prevScrollHeightRef.current > 0) {
-      const delta = el.scrollHeight - prevScrollHeightRef.current;
-      if (el.scrollTop < 120 && delta > 0) {
-        el.scrollTop += delta;
-      } else {
-        virtualizer.scrollToIndex(nextLen - 1, { align: 'end' });
+    requestAnimationFrame(() => {
+      if (!userScrolledUpRef.current) {
+        const current = scrollContainerRef.current;
+        if (current) current.scrollTop = current.scrollHeight;
       }
-    } else if (nextLen > 0 && prevLen === 0) {
-      virtualizer.scrollToIndex(nextLen - 1, { align: 'end' });
+      requestAnimationFrame(() => {
+        programmaticScrollRef.current = false;
+      });
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (previousStreamKeyRef.current === streamKey) return;
+    previousStreamKeyRef.current = streamKey;
+    pendingInitialScrollRef.current = true;
+    sawStreamLoadingRef.current = false;
+    userScrolledUpRef.current = false;
+  }, [streamKey]);
+
+  // Wait for the new query to finish before pinning, so a room switch cannot pin stale entries.
+  useLayoutEffect(() => {
+    if (pendingInitialScrollRef.current && isLoading) {
+      sawStreamLoadingRef.current = true;
+      return;
     }
 
-    prevLengthRef.current = nextLen;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    if (pendingInitialScrollRef.current) {
+      if (!sawStreamLoadingRef.current) return;
+
+      scrollToLatest();
+      pendingInitialScrollRef.current = false;
+      previousEntriesRef.current = {
+        streamKey,
+        firstId: entries[0]?.id,
+        lastId: entries.at(-1)?.id,
+        length: entries.length,
+      };
+      prevScrollHeightRef.current = el.scrollHeight;
+      return;
+    }
+
+    if (isLoading) return;
+
+    const previous = previousEntriesRef.current;
+    if (previous.streamKey === streamKey && entries.length > previous.length) {
+      const isPrepend =
+        entries[0]?.id !== previous.firstId && entries.at(-1)?.id === previous.lastId;
+      if (isPrepend) {
+        const heightDelta = el.scrollHeight - prevScrollHeightRef.current;
+        if (heightDelta > 0) el.scrollTop += heightDelta;
+      } else if (entries.at(-1)?.id !== previous.lastId && !userScrolledUpRef.current) {
+        scrollToLatest();
+      }
+    }
+
+    previousEntriesRef.current = {
+      streamKey,
+      firstId: entries[0]?.id,
+      lastId: entries.at(-1)?.id,
+      length: entries.length,
+    };
     prevScrollHeightRef.current = el.scrollHeight;
-  }, [entries.length, virtualizer]);
+  }, [entries, isLoading, scrollToLatest, streamKey]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (!userScrolledUpRef.current) scrollToLatest();
+    });
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [hasEntries, scrollToLatest]);
 
   // Scroll to highlighted entry when jumping from SearchDrawer
   useEffect(() => {
@@ -459,6 +543,10 @@ export function MessageStream({
     const el = scrollContainerRef.current;
     if (!el) return;
     if (contextMenu) setContextMenu(null);
+    if (!programmaticScrollRef.current) {
+      const distanceFromBottom = el.scrollHeight - el.clientHeight - el.scrollTop;
+      userScrolledUpRef.current = distanceFromBottom > 120;
+    }
     prevScrollHeightRef.current = el.scrollHeight;
     if (el.scrollTop < 240 && hasMore && !isLoading) {
       void loadOlder(queryRoomIds);
@@ -467,9 +555,9 @@ export function MessageStream({
 
   const handleLongPress = (entry: StreamEntry, rect: DOMRect) => {
     const menuWidth = 224;
-    const menuHeight = 224;
+    const menuHeight = 248;
     const viewportWidth = document.documentElement.clientWidth;
-    const viewportHeight = window.innerHeight;
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
     const left = Math.min(
       Math.max(8, rect.left + rect.width / 2 - menuWidth / 2),
       Math.max(8, viewportWidth - menuWidth - 8),
@@ -505,8 +593,31 @@ export function MessageStream({
         ref={scrollContainerRef}
         onScroll={handleScroll}
         style={wallpaperStyle}
-        className="vault-wallpaper vault-scroll-pane min-h-0 flex-1 overflow-y-auto py-4"
+        className="vault-wallpaper vault-scroll-pane vault-no-scrollbar min-h-0 flex-1 overflow-y-auto py-4"
       >
+        {entries.length === 0 && (
+          <div className="flex h-full min-h-56 flex-col items-center justify-center px-8 text-center">
+            <div
+              className="mb-3 flex h-12 w-12 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'var(--vault-surface-elevated)', color: 'var(--vault-accent)' }}
+            >
+              <MessageCircle className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: 'var(--vault-text-primary)' }}>
+              {filter === 'starred' ? 'No starred notes yet' : 'Nothing saved here yet'}
+            </p>
+            {filter !== 'starred' && activeRoom && activeRoom.depth < 3 && (
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed" style={{ color: 'var(--vault-text-muted)' }}>
+                Write a note below to save it, or use the folder button above to create a sub-room.
+              </p>
+            )}
+            {filter !== 'starred' && (!activeRoom || activeRoom.depth === 3) && (
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed" style={{ color: 'var(--vault-text-muted)' }}>
+                Write a note below to save it for later.
+              </p>
+            )}
+          </div>
+        )}
         {entries.length > 0 && (
           <div
             style={{
@@ -572,7 +683,7 @@ export function MessageStream({
             <button
               type="button"
               role="menuitem"
-              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm active:bg-white/10"
               onClick={() => void handleMenuCopy()}
             >
               <Copy className="h-4 w-4" /> Copy
@@ -580,7 +691,7 @@ export function MessageStream({
             <button
               type="button"
               role="menuitem"
-              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm active:bg-white/10"
               onClick={() => {
                 setEditingEntryId(contextMenu.entry.id);
                 setContextMenu(null);
@@ -591,7 +702,7 @@ export function MessageStream({
             <button
               type="button"
               role="menuitem"
-              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm active:bg-white/10"
               onClick={() => {
                 void updateEntry(contextMenu.entry.id, {
                   isStarred: !contextMenu.entry.isStarred,
@@ -606,7 +717,7 @@ export function MessageStream({
             <button
               type="button"
               role="menuitem"
-              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm"
+              className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm active:bg-white/10"
               onClick={() => {
                 void updateEntry(contextMenu.entry.id, {
                   isPinned: !contextMenu.entry.isPinned,
@@ -620,7 +731,7 @@ export function MessageStream({
             <button
               type="button"
               role="menuitem"
-              className="vault-context-menu-item vault-interactive flex w-full items-center gap-3 rounded-xl px-3 text-sm text-red-400"
+              className="vault-context-menu-item vault-interactive flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-red-400 active:bg-white/10"
               onClick={() => {
                 setDeletingEntry(contextMenu.entry);
                 setContextMenu(null);

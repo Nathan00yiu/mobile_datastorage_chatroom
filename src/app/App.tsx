@@ -27,6 +27,7 @@ export function App() {
   const selectRoom = useRoomsStore((s) => s.selectRoom);
   const activeRoomId = useRoomsStore((s) => s.activeRoomId);
   const includeDescendants = useRoomsStore((s) => s.includeDescendants);
+  const setIncludeDescendants = useRoomsStore((s) => s.setIncludeDescendants);
   const rooms = useRoomsStore((s) => s.rooms);
   const roomsById = useRoomsStore((s) => s.roomsById);
   const getActiveQueryRoomIds = useRoomsStore((s) => s.getActiveQueryRoomIds);
@@ -113,7 +114,12 @@ export function App() {
   useEffect(() => {
     const resetDocumentScroll = (event: FocusEvent) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement) || !target.matches('.vault-composer-input')) return;
+      if (
+        !(target instanceof HTMLElement) ||
+        !target.matches('input:not([type="color"]):not([type="checkbox"]):not([type="file"]), textarea, select')
+      ) {
+        return;
+      }
       requestAnimationFrame(() => {
         window.scrollTo(0, 0);
         document.documentElement.scrollTop = 0;
@@ -182,7 +188,7 @@ export function App() {
         <div
           ref={mobileSidebarRef}
           className={`h-full w-full shrink-0 md:w-auto ${
-            mobileView === 'rooms' ? 'relative z-10 flex' : 'absolute inset-0 z-0 flex md:static md:z-auto'
+            mobileView === 'rooms' ? 'relative z-20 flex' : 'absolute inset-0 z-0 flex md:static md:z-auto'
           }`}
         >
           <RoomSidebar
@@ -242,6 +248,11 @@ export function App() {
           <StreamFilterBar
             activeFilter={filter}
             onSelectFilter={(nextFilter) => void setFilter(nextFilter, queryRoomIds)}
+            showDescendantsToggle={Boolean(
+              activeRoom && activeRoom.depth < 3 && rooms.some((room) => room.parentId === activeRoom.id),
+            )}
+            includeDescendants={includeDescendants}
+            onToggleDescendants={() => setIncludeDescendants(!includeDescendants)}
           />
 
           <ErrorBoundary fallbackTitle="Message stream error">
@@ -272,6 +283,7 @@ export function App() {
           room={headerRoomEditor.mode === 'edit' ? headerRoomEditor.room : undefined}
           parentRoom={headerRoomEditor.mode === 'create' ? headerRoomEditor.parentRoom : undefined}
           onClose={() => setHeaderRoomEditor(null)}
+          onCreated={() => setMobileView('stream')}
         />
       )}
     </ErrorBoundary>

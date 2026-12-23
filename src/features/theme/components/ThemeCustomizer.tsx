@@ -82,7 +82,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
               onClose();
             }}
             aria-label="Close theme customizer"
-            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -175,7 +175,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
               applyThemeTokensToRoot(activeTheme.tokens);
               onClose();
             }}
-            className="vault-interactive min-h-[40px] rounded-lg px-3.5 text-xs font-medium"
+            className="vault-interactive min-h-11 rounded-lg px-3.5 text-xs font-medium"
             style={{ color: 'var(--vault-text-muted)' }}
           >
             Close
@@ -183,7 +183,7 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={handleSaveCustom}
-            className="vault-interactive flex min-h-[40px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white"
+            className="vault-interactive flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white"
             style={{ backgroundColor: 'var(--vault-accent)' }}
           >
             {savedNotice && <Check className="h-3.5 w-3.5" />}

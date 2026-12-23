@@ -36,6 +36,8 @@ function deriveTreeState(rooms: Room[]) {
   return { rooms, roomsById, tree };
 }
 
+let loadRoomsPromise: Promise<void> | null = null;
+
 export const useRoomsStore = create<RoomsState>((set, get) => ({
   rooms: [],
   roomsById: new Map(),
@@ -49,44 +51,54 @@ export const useRoomsStore = create<RoomsState>((set, get) => ({
   error: null,
 
   loadRooms: async () => {
+    if (loadRoomsPromise) return loadRoomsPromise;
+
     set({ isLoading: true, error: null });
-    try {
-      const { rooms: roomRepo, entries: entryRepo } = getRepositories();
-      let rooms = await roomRepo.getAllActive();
+    const request = (async () => {
+      try {
+        const { rooms: roomRepo, entries: entryRepo } = getRepositories();
+        let rooms = await roomRepo.getAllActive();
 
-      if (rooms.length === 0) {
-        const inbox = await roomRepo.create({
-          parentId: null,
-          name: 'Quick Notes',
-          icon: '📥',
-          description: 'Default self-chat inbox for fast capture',
-          isPinned: true,
+        if (rooms.length === 0) {
+          const inbox = await roomRepo.create({
+            parentId: null,
+            name: 'Quick Notes',
+            icon: '📥',
+            description: 'Default self-chat inbox for fast capture',
+            isPinned: true,
+          });
+          rooms = [inbox];
+        }
+
+        const [entryCounts, latestEntries] = await Promise.all([
+          entryRepo.getCountsByRoom(),
+          entryRepo.getLatestByRoom(),
+        ]);
+        const currentActive = get().activeRoomId;
+        const nextActive =
+          currentActive && rooms.some((r) => r.id === currentActive)
+            ? currentActive
+            : (rooms.find((r) => !r.isArchived)?.id ?? rooms[0]?.id ?? null);
+
+        set({
+          ...deriveTreeState(rooms),
+          entryCounts,
+          latestEntries,
+          activeRoomId: nextActive,
+          isLoading: false,
         });
-        rooms = [inbox];
+      } catch (err) {
+        set({
+          isLoading: false,
+          error: err instanceof Error ? err.message : 'Failed to load rooms',
+        });
       }
-
-      const [entryCounts, latestEntries] = await Promise.all([
-        entryRepo.getCountsByRoom(),
-        entryRepo.getLatestByRoom(),
-      ]);
-      const currentActive = get().activeRoomId;
-      const nextActive =
-        currentActive && rooms.some((r) => r.id === currentActive)
-          ? currentActive
-          : (rooms.find((r) => !r.isArchived)?.id ?? rooms[0]?.id ?? null);
-
-      set({
-        ...deriveTreeState(rooms),
-        entryCounts,
-        latestEntries,
-        activeRoomId: nextActive,
-        isLoading: false,
-      });
-    } catch (err) {
-      set({
-        isLoading: false,
-        error: err instanceof Error ? err.message : 'Failed to load rooms',
-      });
+    })();
+    loadRoomsPromise = request;
+    try {
+      await request;
+    } finally {
+      if (loadRoomsPromise === request) loadRoomsPromise = null;
     }
   },
 

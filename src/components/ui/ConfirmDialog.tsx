@@ -50,7 +50,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             aria-label="Close confirmation"
-            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -64,7 +64,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="vault-interactive min-h-[40px] rounded-lg border px-4 text-xs font-medium hover:bg-white/5"
+            className="vault-interactive min-h-11 rounded-lg border px-4 text-xs font-medium hover:bg-white/5"
             style={{
               borderColor: 'var(--vault-border)',
               color: 'var(--vault-text-primary)',
@@ -75,7 +75,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className="vault-interactive min-h-[40px] rounded-lg px-4 text-xs font-semibold text-white"
+            className="vault-interactive min-h-11 rounded-lg px-4 text-xs font-semibold text-white"
             style={{
               backgroundColor: isDestructive ? '#dc2626' : 'var(--vault-accent)',
             }}

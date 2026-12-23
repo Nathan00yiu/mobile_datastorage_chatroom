@@ -204,7 +204,7 @@ export function ComposerBar({
         backgroundColor: 'var(--vault-sidebar-bg)',
         borderColor: 'var(--vault-border)',
         paddingBottom: keyboardOpen
-          ? '8px'
+          ? '0px'
           : 'max(8px, env(safe-area-inset-bottom, 0px))',
       }}
     >
@@ -273,7 +273,7 @@ export function ComposerBar({
           onClick={() => imageInputRef.current?.click()}
           aria-label="Upload image"
           title="Upload image"
-          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
+          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40 active:scale-95"
           style={{ color: 'var(--vault-text-muted)' }}
         >
           <ImagePlus className="h-5 w-5" />
@@ -285,7 +285,7 @@ export function ComposerBar({
           onClick={() => fileInputRef.current?.click()}
           aria-label="Attach file"
           title="Attach file"
-          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
+          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40 active:scale-95"
           style={{ color: 'var(--vault-text-muted)' }}
         >
           <Paperclip className="h-5 w-5" />
@@ -297,7 +297,7 @@ export function ComposerBar({
           onClick={() => setMode((m) => (m === 'code' ? 'text' : 'code'))}
           aria-label="Toggle code mode"
           title="Code mode"
-          className="vault-interactive flex h-11 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40"
+          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40 active:scale-95"
           style={{ color: mode === 'code' ? 'var(--vault-accent)' : 'var(--vault-text-muted)' }}
         >
           <Code2 className="h-5 w-5" />
@@ -311,7 +311,7 @@ export function ComposerBar({
           onChange={(e) => setText(e.target.value)}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
-          placeholder=""
+          placeholder="Write a note…"
           aria-label="Message input"
           className={`vault-composer-input vault-selectable-text max-h-40 min-h-[44px] flex-1 resize-none rounded-xl px-3.5 py-2.5 text-base outline-none ${
             mode === 'code' ? 'font-mono' : ''
@@ -326,7 +326,7 @@ export function ComposerBar({
           disabled={!roomId || (!text.trim() && stagedFiles.length === 0)}
           onClick={handleSend}
           aria-label="Send entry"
-          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-opacity disabled:opacity-40"
+          className="vault-interactive flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-opacity active:scale-95 disabled:opacity-40"
           style={{ backgroundColor: 'var(--vault-accent)' }}
         >
           <SendHorizontal className="h-5 w-5" />

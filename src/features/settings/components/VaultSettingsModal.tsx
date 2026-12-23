@@ -143,7 +143,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="vault-interactive flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -194,7 +194,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => void signInWithGoogle(clientIdInput)}
-                  className="vault-interactive min-h-[40px] w-full rounded-lg px-3 py-2 text-xs font-semibold text-white"
+                  className="vault-interactive min-h-11 w-full rounded-lg px-3 py-2 text-xs font-semibold text-white"
                   style={{ backgroundColor: 'var(--vault-accent)' }}
                 >
                   Connect Google Drive (appDataFolder)
@@ -206,7 +206,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
                   type="button"
                   disabled={isSyncing}
                   onClick={handleSyncNow}
-                  className="vault-interactive min-h-[40px] flex-1 rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  className="vault-interactive min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   style={{ backgroundColor: 'var(--vault-accent)' }}
                 >
                   {isSyncing ? 'Syncing...' : 'Sync Now'}
@@ -214,7 +214,7 @@ export function VaultSettingsModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => void disconnectGoogle()}
-                  className="vault-interactive min-h-[40px] rounded-lg border px-3 py-2 text-xs"
+                  className="vault-interactive min-h-11 rounded-lg border px-3 py-2 text-xs"
                   style={{ borderColor: 'var(--vault-border)' }}
                 >
                   Disconnect

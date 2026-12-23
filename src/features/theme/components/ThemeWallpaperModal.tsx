@@ -97,10 +97,13 @@ export function ThemeWallpaperModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wallpaper-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border p-5 shadow-2xl"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         style={{
           backgroundColor: 'var(--vault-sidebar-bg)',
           borderColor: 'var(--vault-border)',
@@ -111,13 +114,15 @@ export function ThemeWallpaperModal({
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Palette className="h-5 w-5" style={{ color: 'var(--vault-accent)' }} />
-            <h2 className="text-base font-semibold">Background &amp; Theme</h2>
+            <h2 id="wallpaper-modal-title" className="text-base font-semibold">
+              Background &amp; Theme
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close theme modal"
-            className="vault-interactive rounded-lg p-1.5 hover:opacity-80"
+            className="vault-interactive flex h-11 w-11 items-center justify-center rounded-lg hover:opacity-80"
           >
             <X className="h-4 w-4" />
           </button>
@@ -136,7 +141,7 @@ export function ThemeWallpaperModal({
                   setBgColor(activeTheme.tokens.wallpaperTint);
                   setWallpaperImage(activeTheme.wallpaperImage ?? null);
                 }}
-                className="vault-interactive rounded-lg py-1.5 text-xs font-medium"
+                className="vault-interactive min-h-11 rounded-lg py-1.5 text-xs font-medium"
                 style={{
                   backgroundColor: scope === 'global' ? 'var(--vault-accent)' : 'transparent',
                   color: scope === 'global' ? '#fff' : 'var(--vault-text-muted)',
@@ -151,7 +156,7 @@ export function ThemeWallpaperModal({
                   setBgColor(activeRoom.wallpaperColor ?? activeTheme.tokens.wallpaperTint);
                   setWallpaperImage(activeRoom.wallpaperImage ?? null);
                 }}
-                className="vault-interactive truncate rounded-lg px-2 py-1.5 text-xs font-medium"
+                className="vault-interactive min-h-11 min-w-11 truncate rounded-lg px-2 py-1.5 text-xs font-medium"
                 style={{
                   backgroundColor: scope === 'room' ? 'var(--vault-accent)' : 'transparent',
                   color: scope === 'room' ? '#fff' : 'var(--vault-text-muted)',
@@ -179,7 +184,7 @@ export function ThemeWallpaperModal({
                       setAccentColor(preset.tokens.accent);
                       setWallpaperImage(null);
                     }}
-                    className="vault-interactive flex-1 rounded-xl border px-3 py-2 text-xs font-medium"
+                    className="vault-interactive min-h-11 min-w-11 flex-1 rounded-xl border px-3 py-2 text-xs font-medium"
                     style={{
                       borderColor:
                         activeThemeId === preset.id
@@ -205,7 +210,7 @@ export function ThemeWallpaperModal({
                 value={bgColor}
                 onChange={(e) => setBgColor(e.target.value)}
                 aria-label="Pick background color"
-                className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                className="h-11 w-11 cursor-pointer rounded border-0 bg-transparent"
               />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -215,7 +220,7 @@ export function ThemeWallpaperModal({
                   type="button"
                   onClick={() => setBgColor(c)}
                   aria-label={`Background ${c}`}
-                  className="vault-interactive h-7 w-7 rounded-full border-2"
+                  className="vault-interactive h-11 w-11 rounded-full border-2"
                   style={{
                     backgroundColor: c,
                     borderColor: bgColor === c ? 'var(--vault-accent)' : 'var(--vault-border)',
@@ -240,7 +245,7 @@ export function ThemeWallpaperModal({
                     value={bubbleColor}
                     onChange={(e) => setBubbleColor(e.target.value)}
                     aria-label="Pick bubble color"
-                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                    className="h-11 w-11 cursor-pointer rounded border-0 bg-transparent"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -250,7 +255,7 @@ export function ThemeWallpaperModal({
                       type="button"
                       onClick={() => setBubbleColor(c)}
                       aria-label={`Bubble ${c}`}
-                      className="vault-interactive h-7 w-7 rounded-full border-2"
+                      className="vault-interactive h-11 w-11 rounded-full border-2"
                       style={{
                         backgroundColor: c,
                         borderColor:
@@ -274,7 +279,7 @@ export function ThemeWallpaperModal({
                     value={accentColor}
                     onChange={(e) => setAccentColor(e.target.value)}
                     aria-label="Pick accent color"
-                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                    className="h-11 w-11 cursor-pointer rounded border-0 bg-transparent"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -284,7 +289,7 @@ export function ThemeWallpaperModal({
                       type="button"
                       onClick={() => setAccentColor(c)}
                       aria-label={`Accent ${c}`}
-                      className="vault-interactive h-7 w-7 rounded-full border-2"
+                      className="vault-interactive h-11 w-11 rounded-full border-2"
                       style={{
                         backgroundColor: c,
                         borderColor:
@@ -315,7 +320,7 @@ export function ThemeWallpaperModal({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="vault-interactive flex flex-1 items-center justify-center gap-2 rounded-xl border py-2 text-xs font-medium"
+                className="vault-interactive flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded-xl border py-2 text-xs font-medium"
                 style={{
                   borderColor: 'var(--vault-border)',
                   backgroundColor: 'var(--vault-surface-elevated)',
@@ -329,7 +334,7 @@ export function ThemeWallpaperModal({
                   type="button"
                   onClick={() => setWallpaperImage(null)}
                   aria-label="Remove wallpaper image"
-                  className="vault-interactive rounded-xl border p-2 text-red-400"
+                  className="vault-interactive flex h-11 w-11 items-center justify-center rounded-xl border p-2 text-red-400"
                   style={{ borderColor: 'var(--vault-border)' }}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -352,7 +357,7 @@ export function ThemeWallpaperModal({
           <button
             type="button"
             onClick={handleReset}
-            className="vault-interactive flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs"
+            className="vault-interactive flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs"
             style={{ color: 'var(--vault-text-muted)' }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -362,7 +367,7 @@ export function ThemeWallpaperModal({
             <button
               type="button"
               onClick={onClose}
-              className="vault-interactive rounded-xl px-3.5 py-2 text-xs font-medium"
+              className="vault-interactive min-h-11 rounded-xl px-3.5 py-2 text-xs font-medium"
               style={{ color: 'var(--vault-text-muted)' }}
             >
               Cancel
@@ -370,7 +375,7 @@ export function ThemeWallpaperModal({
             <button
               type="button"
               onClick={handleApply}
-              className="vault-interactive rounded-xl px-4 py-2 text-xs font-semibold text-white"
+              className="vault-interactive min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-white"
               style={{ backgroundColor: 'var(--vault-accent)' }}
             >
               Apply
